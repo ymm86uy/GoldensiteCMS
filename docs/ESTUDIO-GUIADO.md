@@ -60,6 +60,12 @@ Recuperar una versión la convierte en borrador y no cambia el sitio público. P
 
 Todos los cambios mantienen autenticación, permisos y CSRF. El guardado guiado exige la revisión vigente y rechaza sobrescrituras desde otra pestaña. Solo un administrador completo publica; el modo guiado siempre usa publicación restringida sin habilitar scripts de confianza.
 
-La vista previa usa el mismo renderizador del diseño. Está en un iframe sin privilegios, con scripts y envíos bloqueados y acceso limitado a imágenes públicas locales. La previsualización está limitada a 60 solicitudes por cuenta/minuto y la subida a 30 por cuenta/hora, además de los límites del WAF. No hay autoguardado: el estado indica cambios pendientes hasta que se guarda o publica y el navegador avisa al salir con cambios.
+La vista previa usa el mismo renderizador del diseño. Está en un iframe sin privilegios, con scripts y envíos bloqueados y acceso limitado a imágenes públicas locales. La previsualización está limitada a 60 solicitudes por cuenta/minuto y la subida a 30 por cuenta/hora, además de los límites del WAF.
+
+Desde 1.0.46, el recorrido guiado autoguarda el borrador tras tres segundos sin editar. Puede pausarse con «Autoguardar mi borrador». Usa el mismo guardado transaccional, permisos, CSRF, validación y revisión vigente; está limitado a 20 guardados por cuenta/minuto. No crea páginas, versiones publicadas ni cambios de portada. La publicación sigue necesitando una acción explícita y contraseña administrativa.
+
+Solo hay una petición de guardado en curso por pestaña. Los cambios realizados mientras se guarda permanecen pendientes para el siguiente envío; la confirmación devuelve la revisión de esa escritura, calculada dentro del bloqueo. Guardar o publicar manualmente espera la confirmación pendiente. Un conflicto HTTP 409 pausa el autoguardado y permite abrir la versión guardada en otra pestaña, conservando los textos en pantalla. No se fusionan ni sobrescriben silenciosamente cambios ajenos. Un error de validación, sesión o red también pausa el autoguardado: corrige la causa y reanúdalo o guarda manualmente. El navegador avisa al salir con cambios sin confirmar. No se almacenan borradores en localStorage ni se intenta guardar al cerrar la pestaña.
+
+Un borrador avanzado no puede sustituirse por autoguardado, incluso si se envía la casilla de reemplazo. Primero requiere confirmación y guardado manual. Owner conserva su editor avanzado habitual.
 
 Las capacidades de galerías, reservas, eventos y otros módulos se mantienen en sus implementaciones actuales. Esta entrega no los replica como secciones independientes ni aplica cambios al servidor de producción.

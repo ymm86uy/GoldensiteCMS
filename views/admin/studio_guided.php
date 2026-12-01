@@ -42,6 +42,9 @@ elseif ($section==='gallery'): ?><label>Carrusel existente<select name="gallery_
 </div></details><?php endforeach ?></div></section>
 <section class="gs-edit-card nx-stack" id="gs-publish"><div class="gs-edit-title"><span>05</span><h2>Cuando estés listo</h2></div>
 <?php if ($legacyDraft): ?><label class="nx-note"><input type="checkbox" name="replace_draft" value="1"> Sustituir el borrador avanzado por este diseño. La portada publicada se conserva hasta que publiques.</label><?php endif ?>
+<label class="gs-autosave-option"><input type="checkbox" data-studio-autosave <?= !$legacyDraft?'checked':'disabled' ?>> Autoguardar mi borrador</label>
+<p class="nx-note" data-autosave-status role="status"><?= $legacyDraft?'Primero guarda manualmente la sustitución del borrador avanzado.':'Se guarda tras una pausa al editar. La publicación siempre es manual.' ?></p>
+<a class="nx-btn small" data-autosave-review href="<?= $e($base) ?>" target="_blank" rel="noopener" hidden>Abrir la versión guardada ↗</a>
 <button class="nx-btn" name="action" value="save_guided">Guardar mi borrador</button>
 <?php if ($canPublish): ?><label>Contraseña administrativa actual<input type="password" name="current_password" maxlength="72" autocomplete="current-password"></label><button class="nx-btn primary" name="action" value="publish_guided">Publicar mi sitio ↗</button><p class="nx-note">Publicar actualiza la portada y, en modo multipágina, las páginas vinculadas que no hayas editado fuera del Estudio. Los cambios manuales, retiradas y eliminaciones se conservan. El historial de portadas recupera la portada; cada página tiene su historial independiente.</p><?php endif ?>
 </section></form></aside>

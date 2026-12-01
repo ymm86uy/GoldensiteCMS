@@ -39,6 +39,7 @@ final class SiteConfiguration
             $values[$key]=$value;
         }
         if (isset($values['maintenance_mode'])) $values['maintenance_enabled']=$values['maintenance_mode'];
+        if (($values['maintenance_mode']??null)==='1') $values['enable_security_headers']='1';
         $secret=$input['smtp_pass']??'';
         if (!is_string($secret) || strlen($secret)>4096 || preg_match('/[\x00\r\n]/',$secret)) throw new \InvalidArgumentException('Credencial SMTP inválida.');
         if ($secret!=='') $values['smtp_pass']=SecretStore::seal($secret);

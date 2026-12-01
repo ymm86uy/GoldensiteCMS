@@ -179,6 +179,14 @@ try {
         require __DIR__.'/studio-pages.php';
         return;
     }
+    if (getenv('GOLDENSITE_TEST_STUDIO_AUTOSAVE')==='1') {
+        require __DIR__.'/studio-guided.php';
+        require __DIR__.'/studio-pages.php';
+        require __DIR__.'/studio-library.php';
+        require __DIR__.'/studio-autosave.php';
+        require __DIR__.'/update-notice.php';
+        return;
+    }
     if (getenv('GOLDENSITE_TEST_STUDIO_LIBRARY')==='1') {
         require __DIR__.'/studio-guided.php';
         require __DIR__.'/studio-pages.php';

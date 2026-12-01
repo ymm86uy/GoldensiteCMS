@@ -65,7 +65,7 @@ final class SettingsController
             $message='Configuración guardada. Los cambios ya están aplicados.'; $type='success';
             if ($action==='save_publication') {
                 $message='Publicación y cabeceras guardadas. Mantenimiento público '
-                    .($values['maintenance_mode']==='1'?'activado. Los visitantes reciben el aviso HTTP 503.':'desactivado.');
+                    .($values['maintenance_mode']==='1'?'activado con aislamiento de origen y protección de políticas heredadas. Los visitantes reciben el aviso HTTP 503.':'desactivado.');
             }
             if ($action==='probe_smtp') {
                 if (!\App\Core\RateLimiter::consume('smtp-probe:'.Auth::id(),3,300)) { $message='Configuración guardada. Espera unos minutos antes de repetir la comprobación SMTP.'; $type='warning'; }

@@ -151,6 +151,20 @@ jobs:
         run: |
           php -r '$db=new PDO("mysql:host=127.0.0.1;dbname=goldensite_test_ci","root",getenv("DB_PASS")); $db->exec("CREATE DATABASE goldensite_test_ci_studio_pages CHARACTER SET utf8mb4");'
           php tests/install.php "$RUNNER_TEMP/commercial.zip"
+      - name: Comprobar Estudio y autoguardado sin sobrescrituras
+        env:
+          DB_HOST: 127.0.0.1
+          DB_PORT: 3306
+          DB_USER: root
+          DB_PASS: ci-only-password
+          GOLDENSITE_TEST_DB: goldensite_test_ci_studio_autosave
+          GOLDENSITE_TEST_STUDIO_AUTOSAVE: '1'
+          GOLDENSITE_INSTALL_TEST_PORT: '18092'
+        run: |
+          php -r '$db=new PDO("mysql:host=127.0.0.1;dbname=goldensite_test_ci","root",getenv("DB_PASS")); $db->exec("CREATE DATABASE goldensite_test_ci_studio_autosave CHARACTER SET utf8mb4");'
+          php tests/install.php "$RUNNER_TEMP/commercial.zip"
+      - name: Comprobar concurrencia del cliente de autoguardado
+        run: node tests/studio-autosave-client.cjs
       - name: Comprobar biblioteca visual e integración de módulos
         env:
           DB_HOST: 127.0.0.1
@@ -163,3 +177,5 @@ jobs:
         run: |
           php -r '$db=new PDO("mysql:host=127.0.0.1;dbname=goldensite_test_ci","root",getenv("DB_PASS")); $db->exec("CREATE DATABASE goldensite_test_ci_studio_library CHARACTER SET utf8mb4");'
           php tests/install.php "$RUNNER_TEMP/commercial.zip"
+      - name: Comprobar aviso de actualización del panel
+        run: node tests/update-notice-client.cjs

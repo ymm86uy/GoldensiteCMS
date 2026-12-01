@@ -12,10 +12,19 @@ final class CommercialUpdateChannel
         if (ProductEdition::current() !== 'commercial') {
             throw new \LogicException('Este canal solo distribuye actualizaciones comerciales.');
         }
-        return self::forVersion(ReleaseUpdate::version());
+        $from=ReleaseUpdate::version();$notice=self::noticeForVersion($from);
+        $offer=$notice===null?null:self::offer($notice,$from);
+        self::remember($from,$notice);
+        return $offer;
     }
 
     public static function forVersion(string $from): ?array
+    {
+        $notice=self::noticeForVersion($from);
+        return $notice===null?null:self::offer($notice,$from);
+    }
+
+    private static function noticeForVersion(string $from): ?string
     {
         if (!self::validVersion($from)) throw new \InvalidArgumentException('Versión comercial inválida.');
         $body = '';
@@ -46,7 +55,37 @@ final class CommercialUpdateChannel
         if ($ok === false || $status !== 200 || stripos((string)$contentType, 'text/html') === 0) {
             throw new \RuntimeException('El canal oficial de actualizaciones no está disponible.');
         }
-        return self::offer(trim($body), $from);
+        return trim($body);
+    }
+
+    private static function remember(string $from,?string $notice): void
+    {
+        Settings::set('commercial_update_notice',json_encode(['from'=>$from,'notice'=>$notice,'verified_at'=>time(),'next_check'=>time()+3600,'unavailable'=>false],JSON_THROW_ON_ERROR));
+    }
+
+    /** Only CLI tests may supply transport; web requests always use the fixed official HTTPS channel. */
+    public static function status(?callable $reader=null): array
+    {
+        if(ProductEdition::current()!=='commercial')throw new \LogicException('El aviso automático corresponde a Comercial.');
+        if($reader!==null&&PHP_SAPI!=='cli')throw new \LogicException('Transporte no permitido.');
+        $from=ReleaseUpdate::version();$now=time();$cached=json_decode(Settings::get('commercial_update_notice','{}'),true);
+        if(!is_array($cached)||($cached['from']??'')!==$from||!is_int($cached['next_check']??null)||$cached['next_check']>$now+3600)$cached=[];
+        $offer=null;
+        if(is_string($cached['notice']??null)&&is_int($cached['verified_at']??null)&&$cached['verified_at']<=$now&&$cached['verified_at']>$now-86400){
+            try{$offer=self::offer($cached['notice'],$from);}catch(\Throwable){$cached=[];}
+        }elseif(($cached['notice']??null)!==null){$cached=[];}
+        if(($cached['next_check']??0)<=$now&&RateLimiter::consume('commercial-update-refresh:'.$from,1,300)){
+            try{
+                $notice=$reader?$reader($from):self::noticeForVersion($from);
+                if($notice!==null&&!is_string($notice))throw new \RuntimeException('Aviso no válido.');
+                $offer=$notice===null?null:self::offer($notice,$from);
+                self::remember($from,$notice);$cached=['verified_at'=>$now,'unavailable'=>false];
+            }catch(\Throwable){
+                $cached=['from'=>$from,'notice'=>$offer?($cached['notice']??null):null,'verified_at'=>$cached['verified_at']??0,'next_check'=>$now+300,'unavailable'=>true];
+                Settings::set('commercial_update_notice',json_encode($cached,JSON_THROW_ON_ERROR));
+            }
+        }
+        return ['installed'=>$from,'available'=>$offer!==null,'offer'=>$offer,'checked_at'=>$cached['verified_at']??0,'unavailable'=>(bool)($cached['unavailable']??false)];
     }
 
     public static function offer(string $code, string $from): array

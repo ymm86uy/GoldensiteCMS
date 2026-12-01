@@ -1,6 +1,6 @@
 # GoldenSiteCMS Comercial
 
-Código de GoldenSiteCMS Comercial 1.0.45, con las mejoras acumuladas de esta edición.
+Código de GoldenSiteCMS Comercial 1.0.47, con las mejoras acumuladas de esta edición.
 
 ## Requisitos
 

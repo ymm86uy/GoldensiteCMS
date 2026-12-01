@@ -5,6 +5,7 @@ use App\Core\{AdminPath,Auth,CacheStore,CompositionStudio,ConsoleView,Database,I
 
 final class StudioController
 {
+    private ?string $savedRevision=null;
     public function index(): void
     {
         Auth::requireAdmin();
@@ -20,16 +21,19 @@ final class StudioController
             RequestGuard::post();
             try {
                 $action = ConsoleView::field($_POST,'action',30);
-                if (in_array($action,['preview_guided','upload_image'],true)) {
+                if (in_array($action,['preview_guided','upload_image','autosave_guided'],true)) {
                     header('Content-Type: application/json; charset=utf-8');
-                    if (!\App\Core\RateLimiter::consume('studio-'.$action.':'.Auth::id(),$action==='upload_image'?30:60,$action==='upload_image'?3600:60)) { http_response_code(429); echo json_encode(['error'=>'Espera antes de repetir la operación.']); return; }
+                    if (!\App\Core\RateLimiter::consume('studio-'.$action.':'.Auth::id(),$action==='upload_image'?30:($action==='autosave_guided'?20:60),$action==='upload_image'?3600:60)) { http_response_code(429); echo json_encode(['error'=>'Espera antes de repetir la operación.']); return; }
                     if ($action==='preview_guided') {
                         $previewSpec=CompositionStudio::guided($_POST);$section=$_POST['preview_page']??'home';
                         if (!is_string($section)||!in_array($section,array_merge(['home'],$previewSpec['sections']),true)) throw new \InvalidArgumentException('Selecciona una página activa para la vista previa.');
                         $previewPage=$section==='home'?null:['title'=>$previewSpec[$section.'_title'],'content'=>CompositionStudio::sectionContent($previewSpec,$section,true)];
                         $response=['html'=>CompositionStudio::renderGuided($previewSpec,$previewPage,true)];
                     }
-                    else {
+                    elseif ($action==='autosave_guided') {
+                        $notice=$this->save($db,$action,$canPublish);
+                        $response=['notice'=>$notice,'revision'=>$this->savedRevision];
+                    } else {
                         $file=$_FILES['studio_image']??[];
                         if (!is_string($file['tmp_name']??null) || !is_string($file['name']??null) || !preg_match('/\.(?:png|jpe?g|gif|webp)$/iD',$file['name'])) throw new \InvalidArgumentException('Selecciona una imagen JPEG, PNG, WebP o GIF de hasta 5 MB.');
                         $url=(new \App\Core\Uploader())->upload($file);
@@ -45,7 +49,7 @@ final class StudioController
                 return;
             } catch (\InvalidArgumentException $error) {
                 http_response_code(422);
-                if (in_array($action??'', ['preview_guided','upload_image'],true)) { echo json_encode(['error'=>$error->getMessage()],JSON_THROW_ON_ERROR); return; }
+                if (in_array($action??'', ['preview_guided','upload_image','autosave_guided'],true)) { if ($action==='autosave_guided'&&$error->getCode()===409) http_response_code(409); echo json_encode(['error'=>$error->getMessage()],JSON_THROW_ON_ERROR); return; }
                 if (in_array($action??'', ['save_guided','publish_guided'],true)) $failedSpec=$_POST;
                 $status = $error->getMessage();
             }
@@ -113,7 +117,7 @@ final class StudioController
             $active = Settings::get('use_ai_frontend','0');
             $revision = $_POST['revision']??null;
             if ($revision!==null && (!is_string($revision) || !hash_equals(CompositionStudio::revision(),$revision))) {
-                throw new \InvalidArgumentException('El borrador o la portada cambiaron en otra sesión. Revisa la versión actual antes de guardar.');
+                throw new \InvalidArgumentException('El borrador o la portada cambiaron en otra sesión. Revisa la versión actual antes de guardar.',409);
             }
             if ($action==='disable_ai_frontend') {
                 Settings::set('use_ai_frontend','0');
@@ -128,11 +132,11 @@ final class StudioController
                 $spec = CompositionStudio::validate($_POST);
                 Settings::writeMany(['builder_draft_html'=>CompositionStudio::generate($spec),'builder_draft_spec'=>json_encode($spec,JSON_THROW_ON_ERROR)]);
                 $notice = 'Composición generada como borrador.';
-            } elseif (in_array($action,['save_draft','publish_layout','save_guided','publish_guided'],true)) {
-                $guided=in_array($action,['save_guided','publish_guided'],true);
+            } elseif (in_array($action,['save_draft','publish_layout','save_guided','publish_guided','autosave_guided'],true)) {
+                $guided=in_array($action,['save_guided','publish_guided','autosave_guided'],true);
                 if ($guided) {
                     if (!is_string($_POST['revision']??null) || !preg_match('/^[a-f0-9]{64}$/D',$_POST['revision'])) throw new \InvalidArgumentException('Recarga el estudio antes de guardar el diseño.');
-                    if ($draft!=='' && !CompositionStudio::snapshot(Settings::get('builder_draft_spec','{}'),$draft) && ($_POST['replace_draft']??'')!=='1') throw new \InvalidArgumentException('Confirma que deseas sustituir el borrador avanzado. La portada publicada se conserva hasta que publiques.');
+                    if ($draft!=='' && !CompositionStudio::snapshot(Settings::get('builder_draft_spec','{}'),$draft) && ($action==='autosave_guided'||($_POST['replace_draft']??'')!=='1')) throw new \InvalidArgumentException('Confirma que deseas sustituir el borrador avanzado mediante Guardar mi borrador. La portada publicada se conserva hasta que publiques.',409);
                     $newSpec=CompositionStudio::guided($_POST,$action==='publish_guided');
                     if ($action==='publish_guided') {
                         $pagesResult=CompositionStudio::publishPages($newSpec);$pageEvents=$pagesResult['events'];
@@ -159,6 +163,8 @@ final class StudioController
             } else {
                 throw new \InvalidArgumentException('Acción desconocida.');
             }
+            // Bind the acknowledgement to this write while holding the shared lock.
+            if ($action==='autosave_guided') $this->savedRevision=CompositionStudio::revision();
             $pdo->commit();
         } catch (\Throwable $error) {
             $pdo->rollBack();

@@ -33,7 +33,7 @@ if (PHP_SAPI !== 'cli') {
         || ($_SERVER['REQUEST_SCHEME'] ?? '') === 'https') {
         header('Strict-Transport-Security: max-age=31536000');
     }
-    if (\App\Core\Installer::installed() && \App\Core\Settings::get('enable_security_headers','1')==='1') {
+    if (\App\Core\Installer::installed() && (\App\Core\Settings::get('enable_security_headers','1')==='1'||\App\Core\SiteConfiguration::maintenanceEnabled())) {
         header('Cross-Origin-Opener-Policy: same-origin'); header('X-Permitted-Cross-Domain-Policies: none'); header('Origin-Agent-Cluster: ?1');
     }
     set_exception_handler(static function (Throwable $error): void {

@@ -17,6 +17,13 @@ class ReleaseBackupController
     {
         Auth::requireAdmin();
         if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') \App\Core\RequestGuard::csrf();
+        if (($_SERVER['REQUEST_METHOD']??'GET')==='POST'&&($_POST['action']??'')==='update_status') {
+            header('Content-Type: application/json; charset=utf-8');header('Cache-Control: private, no-store');
+            if(!IdentityAccess::superuser()||ProductEdition::current()!=='commercial'){http_response_code(403);echo '{}';return;}
+            session_write_close();
+            $status=CommercialUpdateChannel::status();
+            echo json_encode(['available'=>$status['available'],'installed'=>$status['installed'],'version'=>$status['offer']['version']??null,'checked_at'=>$status['checked_at'],'unavailable'=>$status['unavailable']],JSON_THROW_ON_ERROR);return;
+        }
         if (session_status() === PHP_SESSION_NONE) session_start();
 
         $advancedBackup = \App\Core\LicenseEngine::isLicenseActive('release-backup');
