@@ -9,6 +9,8 @@
         policy.content="default-src 'none'; style-src 'unsafe-inline'; img-src "+location.origin+"/uploads/ data:; base-uri 'none'; form-action 'none'";
         doc.head.prepend(policy);
         doc.querySelectorAll('.gs-form-slot').forEach(slot=>{if(/^\[goldensite_form id="\d+"\]$/.test(slot.textContent.trim())){slot.textContent='Tu formulario de Form Builder aparecerá aquí al publicar.';slot.classList.add('gs-form-preview')}});
+        doc.querySelectorAll('.gs-gallery-slot').forEach(slot=>{if(/^\[goldensite_gallery id="\d+"\]$/.test(slot.textContent.trim())){slot.textContent='Tu carrusel de Gallery & Motion FX aparecerá aquí al publicar.';slot.classList.add('gs-form-preview')}});
+        doc.querySelectorAll('.gs-booking-slot').forEach(slot=>{if(slot.textContent.trim()==='[goldensite_booking]'){slot.textContent='El botón abrirá la disponibilidad de Booking & Appointments.';slot.classList.add('gs-form-preview')}});
         frame.srcdoc='<!doctype html>'+doc.documentElement.outerHTML;
         status.textContent='Vista aislada: imágenes locales permitidas; scripts, enlaces y envío de formularios bloqueados.';
     }

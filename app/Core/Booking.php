@@ -3,6 +3,12 @@ namespace App\Core;
 
 final class Booking
 {
+    public static function widget(): string
+    {
+        if (!FrontendEngine::isModuleActive('booking')) return '<p role="status">Las reservas no están disponibles en este momento.</p>';
+        return '<a class="gs-button" href="/reservas">Consultar disponibilidad <span aria-hidden="true">↗</span></a>';
+    }
+
     public static function timezone(): \DateTimeZone
     {
         return new \DateTimeZone(Settings::get('site_timezone','America/Montevideo'));

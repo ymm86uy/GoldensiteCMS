@@ -4,9 +4,27 @@ namespace App\Core;
 final class CompositionStudio
 {
     public const SCHEMA='goldensite-site-1';
+    public const SECTIONS=[
+        'services'=>['label'=>'Servicios','slug'=>'servicios','summary'=>'Presenta lo que ofreces.'],
+        'about'=>['label'=>'Nosotros','slug'=>'nosotros','summary'=>'Cuenta la historia de tu negocio.'],
+        'contact'=>['label'=>'Contacto','slug'=>'contacto','summary'=>'Invita a conversar con tu equipo.'],
+        'projects'=>['label'=>'Proyectos','slug'=>'proyectos','summary'=>'Muestra trabajos y casos reales.'],
+        'team'=>['label'=>'Equipo','slug'=>'equipo','summary'=>'Presenta a las personas de tu negocio.'],
+        'testimonials'=>['label'=>'Testimonios','slug'=>'testimonios','summary'=>'Comparte opiniones reales con autorización.'],
+        'faq'=>['label'=>'Preguntas frecuentes','slug'=>'preguntas-frecuentes','summary'=>'Responde las dudas habituales.'],
+        'gallery'=>['label'=>'Galería','slug'=>'galeria','summary'=>'Publica un carrusel existente de Gallery & Motion FX.'],
+        'booking'=>['label'=>'Reservas','slug'=>'reservas','summary'=>'Conecta con Booking & Appointments.'],
+    ];
+    public const COLLECTIONS=[
+        'projects'=>['limit'=>3,'fields'=>['title'=>['Título',100,'text'],'text'=>['Descripción',600,'textarea'],'image'=>['Imagen',255,'image'],'image_alt'=>['Descripción de la imagen',200,'text'],'url'=>['Enlace del proyecto (opcional)',255,'url']]],
+        'team'=>['limit'=>3,'fields'=>['name'=>['Nombre',100,'text'],'role'=>['Cargo',100,'text'],'text'=>['Presentación',500,'textarea'],'image'=>['Fotografía',255,'image'],'image_alt'=>['Descripción de la fotografía',200,'text']]],
+        'testimonials'=>['limit'=>3,'fields'=>['quote'=>['Testimonio',900,'textarea'],'name'=>['Autor',100,'text'],'role'=>['Referencia o cargo (opcional)',150,'text']]],
+        'faq'=>['limit'=>6,'fields'=>['question'=>['Pregunta',200,'text'],'answer'=>['Respuesta',1200,'textarea']]],
+    ];
+    public static function labels(): array { return array_map(static fn($section)=>$section['label'],self::SECTIONS); }
     public static function defaults(): array
     {
-        return ['schema'=>self::SCHEMA,'preset'=>'agency','font'=>'system','accent'=>'#b7f75a',
+        $data=['schema'=>self::SCHEMA,'preset'=>'agency','font'=>'system','accent'=>'#b7f75a',
             'name'=>mb_substr(Settings::get('site_title','Tu estudio'),0,100),'eyebrow'=>'IDEAS CON DIRECCIÓN',
             'headline'=>'Tu visión. Nuestro próximo gran proyecto.','description'=>'Presenta lo que haces con claridad, personalidad y una experiencia que invite a dar el siguiente paso.',
             'cta'=>'Hablemos de tu proyecto','url'=>'/contacto','image'=>'','image_alt'=>'','logo'=>'',
@@ -16,43 +34,91 @@ final class CompositionStudio
             'service_1_title'=>'Estrategia','service_1_text'=>'Define un rumbo claro para tu siguiente etapa.',
             'service_2_title'=>'Diseño','service_2_text'=>'Convierte tus ideas en una experiencia con identidad.',
             'service_3_title'=>'Desarrollo','service_3_text'=>'Haz realidad un proyecto preparado para crecer.',
-            'sections'=>['services','about','contact'],'form_id'=>'0','site_mode'=>'single',
-            'services_slug'=>'servicios','about_slug'=>'nosotros','contact_slug'=>'contacto'];
+            'sections'=>['services','about','contact'],'form_id'=>'0','gallery_id'=>'0','site_mode'=>'single'];
+        foreach (self::SECTIONS as $key=>$section) {
+            $data[$key.'_slug']=$section['slug'];
+            $data[$key.'_title']??=$section['label'];$data[$key.'_text']??='';
+        }
+        foreach (self::COLLECTIONS as $key=>$collection) $data[$key]=array_fill(0,$collection['limit'],array_fill_keys(array_keys($collection['fields']),''));
+        return $data;
     }
 
-    public static function guided(array $input): array
+    public static function guided(array $input,bool $complete=false): array
     {
         if (($input['schema']??null)!==self::SCHEMA) throw new \InvalidArgumentException('Formato de composición desconocido.');
         $data=['schema'=>self::SCHEMA];
         $data['site_mode']=$input['site_mode']??'single';
         if (!is_string($data['site_mode']) || !in_array($data['site_mode'],['single','multipage'],true)) throw new \InvalidArgumentException('Selecciona una estructura de sitio válida.');
-        foreach (['services'=>'servicios','about'=>'nosotros','contact'=>'contacto'] as $section=>$slug) {
-            $value=$input[$section.'_slug']??$slug;
+        foreach (self::SECTIONS as $section=>$info) {
+            $value=$input[$section.'_slug']??$info['slug'];
             if (!is_string($value)||strlen($value)>100||!preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/D',$value)) throw new \InvalidArgumentException('Usa una dirección con letras minúsculas, números y guiones.');
             $data[$section.'_slug']=$value;
         }
-        if (count(array_unique([$data['services_slug'],$data['about_slug'],$data['contact_slug']]))!==3) throw new \InvalidArgumentException('Cada página necesita una dirección distinta.');
         foreach (['preset'=>20,'font'=>30,'accent'=>7,'name'=>100,'eyebrow'=>80,'headline'=>200,'description'=>1500,'cta'=>60,'url'=>255,
             'image'=>255,'image_alt'=>200,'logo'=>255,'services_title'=>150,'about_title'=>180,'about_text'=>1800,'contact_title'=>180,'contact_text'=>1000,
             'service_1_title'=>100,'service_1_text'=>500,'service_2_title'=>100,'service_2_text'=>500,'service_3_title'=>100,'service_3_text'=>500,'form_id'=>10] as $key=>$max) {
             $value=$input[$key]??'';
             $multiline=in_array($key,['description','about_text','contact_text','service_1_text','service_2_text','service_3_text'],true);
-            if (!is_string($value) || strlen($value)>$max*4 || !mb_check_encoding($value,'UTF-8') || mb_strlen($value)>$max || preg_match($multiline?'/[\x00-\x08\x0b\x0c\x0e-\x1f]/':'/[\x00-\x1f]/',$value)) throw new \InvalidArgumentException('Revisa el campo '.$key.'.');
-            $data[$key]=trim($value);
-            if (preg_match('/[<>]/',$data[$key])) throw new \InvalidArgumentException('Usa texto sin etiquetas en los campos del sitio.');
+            $data[$key]=self::text($value,$max,$multiline,$key);
         }
         if (!in_array($data['preset'],['agency','consulting'],true) || !isset(Typography::fonts()[$data['font']]) || !preg_match('/^#[a-f0-9]{6}$/iD',$data['accent'])
             || $data['name']==='' || $data['headline']==='' || $data['cta']==='' || !Navigation::safeUrl($data['url'])) throw new \InvalidArgumentException('Revisa el diseño, la marca, el título y el enlace de contacto.');
         $sections=$input['sections']??[];
-        if (!is_array($sections) || count($sections)>3 || array_filter($sections,static fn($v)=>!is_string($v)||!in_array($v,['services','about','contact'],true)) || count(array_unique($sections))!==count($sections)) throw new \InvalidArgumentException('Selecciona secciones válidas sin repetirlas.');
+        if (!is_array($sections) || !array_is_list($sections) || count($sections)>count(self::SECTIONS) || array_filter($sections,static fn($v)=>!is_string($v)||!isset(self::SECTIONS[$v])) || count(array_unique($sections))!==count($sections)) throw new \InvalidArgumentException('Selecciona secciones válidas sin repetirlas.');
         $data['sections']=array_values($sections);
-        foreach (['services'=>'services_title','about'=>'about_title','contact'=>'contact_title'] as $section=>$key) if (in_array($section,$sections,true) && $data[$key]==='') throw new \InvalidArgumentException('Las secciones activas necesitan un título.');
+        $slugs=array_map(static fn($section)=>$data[$section.'_slug'],$sections);
+        if (count(array_unique($slugs))!==count($slugs)) throw new \InvalidArgumentException('Cada página activa necesita una dirección distinta.');
+        foreach (self::SECTIONS as $section=>$info) {
+            if (!in_array($section,['services','about','contact'],true)) {
+                $data[$section.'_title']=self::text($input[$section.'_title']??$info['label'],180,false,$info['label']);
+                $data[$section.'_text']=self::text($input[$section.'_text']??'',1200,true,$info['label']);
+            }
+            if (in_array($section,$sections,true) && $data[$section.'_title']==='') throw new \InvalidArgumentException('Las secciones activas necesitan un título.');
+        }
+        foreach (self::COLLECTIONS as $key=>$collection) {
+            $items=$input[$key]??[];
+            if (!is_array($items)||!array_is_list($items)||count($items)>$collection['limit']) throw new \InvalidArgumentException('Revisa la cantidad de elementos de '.$key.'.');
+            $data[$key]=[];
+            foreach ($items as $item) {
+                if (!is_array($item)) throw new \InvalidArgumentException('Formato de bloque inválido.');
+                $row=[];
+                foreach ($collection['fields'] as $field=>[$label,$max,$kind]) $row[$field]=self::text($item[$field]??'',$max,$kind==='textarea',$label);
+                if (($row['image']??'')!=='') { self::imagePath($row['image']);if ($row['image_alt']==='') throw new \InvalidArgumentException('Describe cada imagen del bloque.'); }
+                if (($row['url']??'')!==''&&!Navigation::safeUrl($row['url'])) throw new \InvalidArgumentException('Usa enlaces internos o HTTPS en los proyectos.');
+                $data[$key][]=$row;
+            }
+            if ($complete&&in_array($key,$sections,true)&&!self::items($data,$key)) throw new \InvalidArgumentException('Completa al menos un elemento de '.self::SECTIONS[$key]['label'].'.');
+            if ($complete&&in_array($key,$sections,true)) foreach ($data[$key] as $row) if (array_filter($row,static fn($v)=>$v!=='') && !self::completeItem($key,$row)) throw new \InvalidArgumentException('Completa o vacía el elemento incompleto de '.self::SECTIONS[$key]['label'].'.');
+        }
+        $data['gallery_id']=self::text($input['gallery_id']??'0',10,false,'Galería');
+        if (!ctype_digit($data['gallery_id'])) throw new \InvalidArgumentException('Galería inválida.');
+        if (in_array('gallery',$sections,true)) {
+            if ((int)$data['gallery_id']>0&&(!FrontendEngine::isModuleActive('gallery')||!Database::getInstance()->fetch("SELECT id FROM goldensite_galleries WHERE id=? AND layout_type='carousel'",[(int)$data['gallery_id']]))) throw new \InvalidArgumentException('Activa Gallery y elige un carrusel disponible con licencia válida.');
+            if ($complete&&(int)$data['gallery_id']===0) throw new \InvalidArgumentException('Selecciona un carrusel para publicar la galería.');
+        }
+        if ($complete&&in_array('booking',$sections,true)&&!FrontendEngine::isModuleActive('booking')) throw new \InvalidArgumentException('Activa Booking & Appointments para publicar el bloque de reservas.');
         if ($data['image']!=='') { self::imagePath($data['image']); if ($data['image_alt']==='') throw new \InvalidArgumentException('Describe la imagen para quienes no pueden verla.'); }
         if ($data['logo']!=='') self::imagePath($data['logo']);
         if (!ctype_digit($data['form_id'])) throw new \InvalidArgumentException('Formulario inválido.');
         if ((int)$data['form_id']>0 && (!FrontendEngine::isModuleActive('form-builder') || !Database::getInstance()->fetch('SELECT id FROM goldensite_forms WHERE id=? AND is_active=1',[(int)$data['form_id']]))) throw new \InvalidArgumentException('Activa Form Builder y selecciona un formulario disponible.');
+        if (strlen(json_encode($data,JSON_THROW_ON_ERROR))>60000) throw new \InvalidArgumentException('La composición es demasiado extensa. Reduce los textos de los bloques.');
         return $data;
     }
+
+    private static function text(mixed $value,int $max,bool $multiline,string $label): string
+    {
+        if (!is_string($value)||strlen($value)>$max*4||!mb_check_encoding($value,'UTF-8')||mb_strlen($value)>$max||preg_match($multiline?'/[\x00-\x08\x0b\x0c\x0e-\x1f]/':'/[\x00-\x1f]/',$value)||preg_match('/[<>]/',$value)) throw new \InvalidArgumentException('Revisa el campo '.$label.'; usa texto sin etiquetas.');
+        return trim($value);
+    }
+
+    private static function completeItem(string $key,array $item): bool
+    {
+        $required=match($key){'projects'=>['title'],'team'=>['name'],'testimonials'=>['quote','name'],'faq'=>['question','answer'],default=>[]};
+        foreach ($required as $field) if (($item[$field]??'')==='') return false;
+        return true;
+    }
+
+    public static function items(array $data,string $key): array { return array_values(array_filter($data[$key]??[],static fn($item)=>is_array($item)&&self::completeItem($key,$item))); }
 
     public static function publishedSpec(): ?array
     {
@@ -69,7 +135,7 @@ final class CompositionStudio
     public static function managedPages(): array
     {
         $map=json_decode(Settings::get('builder_site_pages','{}'),true,8);
-        return is_array($map)?array_intersect_key($map,array_flip(['services','about','contact'])):[];
+        return is_array($map)?array_intersect_key($map,self::SECTIONS):[];
     }
 
     /** Called inside the existing studio publication transaction and row lock. */
@@ -98,7 +164,7 @@ final class CompositionStudio
             } else {
                 $db->execute("INSERT INTO goldensite_pages (title,slug,content,status,is_published) VALUES (?,?,?,'published',1)",[$title,$slug,$content]);
                 $id=(int)$db->getConnection()->lastInsertId();
-                $db->execute("INSERT INTO goldensite_menus (page_id,title,url,sort_order,visibility,is_active) VALUES (?,?,?,?,'all',1)",[$id,['services'=>'Servicios','about'=>'Nosotros','contact'=>'Contacto'][$section],'/page/'.$slug,50+array_search($section,$data['sections'],true)]);
+                $db->execute("INSERT INTO goldensite_menus (page_id,title,url,sort_order,visibility,is_active) VALUES (?,?,?,?,'all',1)",[$id,self::SECTIONS[$section]['label'],'/page/'.$slug,50+array_search($section,$data['sections'],true)]);
             }
             $row=$db->fetch('SELECT * FROM goldensite_pages WHERE id=?',[$id]);
             EditorialHistory::record('page',$row,Auth::user());
@@ -127,9 +193,9 @@ final class CompositionStudio
         return $links;
     }
 
-    public static function sectionContent(array $data,string $section): string
+    public static function sectionContent(array $data,string $section,bool $preview=false): string
     {
-        if (!in_array($section,['services','about','contact'],true)) throw new \InvalidArgumentException('Página desconocida.');
+        if (!isset(self::SECTIONS[$section])) throw new \InvalidArgumentException('Página desconocida.');
         $data['sections']=[$section];$e=ConsoleView::escape(...);
         ob_start();require dirname(__DIR__,2).'/views/frontend/partials/studio-sections.php';return (string)ob_get_clean();
     }

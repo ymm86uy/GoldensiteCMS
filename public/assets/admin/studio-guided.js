@@ -27,8 +27,8 @@
             const response=await fetch(form.action,{method:'POST',body:data,credentials:'same-origin',headers:{Accept:'application/json'}});const result=await response.json().catch(()=>{throw new Error("No se pudo completar la solicitud. Revisa la conexión y el WAF.")});
             if(!response.ok||!result.url)throw new Error(result.error||'La protección de cargas no permitió subir la imagen. Revisa el WAF.');
             const target=document.querySelector('[data-studio-upload-target]').value;
-            for(const key of ['image','logo']){const select=form.elements.namedItem(key),option=document.createElement('option');option.value=result.url;option.textContent=file.name;select.append(option);if(key===target)select.value=result.url}
-            uploadStatus.textContent=target==='image'?'Imagen guardada. Añade una descripción para mostrarla en el diseño.':'Logotipo guardado en tu biblioteca.';input.value='';form.elements.namedItem(target==='image'?'image_alt':'name').focus();changed();
+            for(const select of form.querySelectorAll('[data-studio-image-select]')){const option=document.createElement('option');option.value=result.url;option.textContent=file.name;select.append(option);if(select.name===target)select.value=result.url}
+            uploadStatus.textContent='Imagen guardada en tu biblioteca. Revisa su descripción antes de publicar.';input.value='';const focusField=target==='image'?'image_alt':target==='logo'?'name':target.replace(/\[image\]$/,'[image_alt]');form.elements.namedItem(focusField)?.focus();changed();
         }catch(error){uploadStatus.textContent=error.message||'No se pudo subir la imagen.'}finally{uploading=false}
     });
     form.addEventListener('submit',event=>{

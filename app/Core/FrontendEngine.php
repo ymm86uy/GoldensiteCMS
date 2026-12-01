@@ -49,13 +49,14 @@ class FrontendEngine
 
     public static function renderShortcodes(string $content): string
     {
+        if (str_contains($content,'[goldensite_booking]')) $content=str_replace('[goldensite_booking]',Booking::widget(),$content);
         $content = preg_replace_callback('~<p>\s*\[goldensite_weather_time\]\s*</p>~i', static fn()=>WeatherTime::widget(), $content);
         $content = preg_replace_callback('~<p>\s*\[goldensite_ads\]\s*</p>~i', static fn()=>Ads::render('inline', parse_url($_SERVER['REQUEST_URI']??'/', PHP_URL_PATH) ?: '/'), $content);
         $content=preg_replace_callback('/\['.LegacyFormat::BRAND_PATTERN.'_form\s+id="(\d+)"\]/',static fn($m)=>FormBuilder::shortcode((int)$m[1]),$content);
         // Shortcode: [goldensite_gallery id="X"] con Lightbox Modal Integrado
         $content = preg_replace_callback('/\[goldensite_gallery\s+id="(\d+)"\]/', function($matches) {
             if (!self::isModuleActive('goldensite-gallery')) {
-                return '<div style="color:#ef4444; padding:1rem; border:1px dashed #ef4444; border-radius:8px; font-size:0.85rem;">⚠️ El módulo "Goldensite Ultra Gallery" está desactivado. Actívalo en el panel de administración.</div>';
+                return '';
             }
 
             $galleryId = (int)$matches[1];

@@ -4,6 +4,20 @@ La edición Comercial incorpora desde 1.0.40 un recorrido visual dentro del estu
 
 ## Recorrido
 
+### Biblioteca de secciones desde 1.0.44
+
+El mismo Estudio ofrece nueve secciones: Servicios, Nosotros, Contacto, Proyectos, Equipo, Testimonios, Preguntas frecuentes, Galería y Reservas. Las seis incorporaciones están desactivadas de forma predeterminada. Pueden ordenarse y utilizarse en una portada única o como páginas independientes, con las mismas reglas de conservación de contenido, historial y conflictos de la versión 1.0.43.
+
+Proyectos admite hasta tres tarjetas con título, descripción, imagen local, texto alternativo y enlace interno o HTTPS. Equipo admite hasta tres perfiles; Testimonios, hasta tres opiniones con autor; Preguntas frecuentes, hasta seis pares de pregunta y respuesta, con controles nativos accesibles que no necesitan JavaScript. No se inventan opiniones ni personas: los contenidos nuevos comienzan vacíos. Se pueden guardar borradores incompletos; para publicar deben completarse o vaciarse sus elementos y existir al menos uno válido por bloque activo.
+
+Los selectores de imágenes y la subida se comparten con la biblioteca existente. En **Usarla como** se puede elegir imagen principal, logotipo o una tarjeta de Proyectos/Equipo. Las imágenes deben ser locales, válidas y de hasta 5 MB; necesitan descripción. Se conservan Uploader, UploadGuard y el antivirus global. No se añade un almacén de medios ni se admiten URLs externas para estos campos.
+
+Galería selecciona un **carrusel existente** de Gallery & Motion FX y conserva su activación y licencia. Utiliza el código corto y los recursos externos propios del motor nativo, compatibles con la política de scripts restringida. Otros diseños clásicos de galería se siguen gestionando en su módulo; no se ofrecen dentro de este bloque. Cuando Gallery no está autorizado o activo, su código corto no publica contenido ni instrucciones administrativas al visitante.
+
+Reservas utiliza el acceso nativo de Booking & Appointments: el visitante pulsa **Consultar disponibilidad** y abre `/reservas`, con sus requisitos y validaciones actuales. No se replica el calendario ni la gestión de citas. Se necesita el módulo activo para publicar el bloque; si se desactiva después, el botón deja de ofrecer disponibilidad. Form Builder continúa disponible en Contacto.
+
+La vista previa mantiene su aislamiento: imágenes locales permitidas, enlaces y envíos bloqueados. Los widgets de formularios, carruseles y reservas se representan mediante indicadores; su funcionamiento se comprueba en la web publicada. La composición se limita a 60.000 bytes JSON antes de añadir su huella, para conservar la compatibilidad con el historial. No hay autoguardado en esta entrega.
+
 ### Sitios con varias páginas desde 1.0.43
 
 El selector **Estructura de tu web** conserva la portada con secciones y añade **Inicio y páginas independientes**. Cada sección activa genera una página en el almacén editorial existente, con dirección `/page/{dirección}` configurable y un enlace vinculado en Navegación. No hay tablas ni usuarios paralelos. La vista previa permite revisar Inicio, Servicios, Nosotros o Contacto sin publicar.
@@ -16,7 +30,7 @@ Cada página puede editarse en Páginas. El Estudio conserva una referencia al d
 
 Cambiar a portada única o desactivar una sección no elimina ni retira automáticamente documentos existentes: se administran desde Páginas y Navegación. El historial de portadas recupera la composición como borrador; no restaura en lote el historial de las páginas. Cada documento utiliza EditorialHistory y su recuperación editorial habitual. Para enlazar el botón principal con una nueva página, utiliza su dirección `/page/{dirección}`.
 
-Esta entrega mantiene las tres secciones existentes; no incorpora todavía una biblioteca adicional de bloques, autoguardado ni selección visual de otros módulos. La edición Owner conserva su entrada avanzada predeterminada y la compatibilidad de presentación compartida.
+La entrega 1.0.43 mantenía las tres secciones iniciales. La biblioteca y los selectores añadidos en 1.0.44 se describen arriba. La edición Owner conserva su entrada avanzada predeterminada y la compatibilidad de presentación compartida.
 
 1. Elige **Estudio creativo** o **Consultoría**. Son composiciones distintas, con una dirección clara y otra oscura.
 2. Define nombre, color y tipografía. Selecciona un logotipo y una imagen desde la biblioteca o súbelos con el cargador nativo. Si no eliges imagen, se usa una composición gráfica local.
