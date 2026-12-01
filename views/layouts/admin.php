@@ -5,12 +5,13 @@ if (session_status() === PHP_SESSION_NONE) session_start();
 $nxEscape = static fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
 $nxUser = Auth::user(); $nxCurrent = AdminPath::normalize(parse_url($_SERVER['REQUEST_URI'] ?? '/admin', PHP_URL_PATH));
 $nxModuleId=\App\Core\ModuleGate::idForAdminPath($nxCurrent); $nxModule=$nxModuleId?\App\Core\ModuleCatalog::get($nxModuleId):null; if ($nxModule) $title=$nxModule['name'].' · GoldenSiteCMS';
+if (in_array($nxCurrent, ['/admin/backups','/admin/release-backup'], true)) { $nxModule['name']='Actualizaciones y respaldos'; $title='Actualizaciones y respaldos · GoldenSiteCMS'; }
 $nxTimezone = Settings::get('site_timezone', 'America/Montevideo'); if (!in_array($nxTimezone, timezone_identifiers_list(), true)) $nxTimezone = 'UTC';
 $nxNavigation = [
     'Operaciones' => [['/admin/dashboard','Visión general'],['/admin/messages','Bandeja de entrada'],['/admin/activity-log','Registro de actividad']],
     'Publicación' => [['/admin/pages','Páginas'],['/admin/posts','Artículos'],['/admin/menus','Navegación'],['/admin/ai-builder','Estudio de composición']],
     'Experiencia' => [['/admin/themes','Identidad visual'],['/admin/themes/customize','Personalizar estilo'],['/admin/typography','Tipografía e idiomas'],['/admin/accessibility','Accesibilidad'],['/admin/plugins','Módulos y extensiones'],['/admin/form-builder','Goldensite Form Builder']],
-    'Infraestructura' => [['/admin/waf','WAF y análisis de archivos'],['/admin/settings','Configuración'],['/admin/identity-access','Goldensite Identity & Access']]
+    'Infraestructura' => [['/admin/waf','WAF y análisis de archivos'],['/admin/backups','Actualizaciones y respaldos'],['/admin/settings','Configuración'],['/admin/identity-access','Goldensite Identity & Access']]
 ];
 if (ProductEdition::current()==='owner') $nxNavigation['Infraestructura'][]=['/admin/deploy-manager','Goldensite Deploy Manager'];
 if (ProductEdition::current() === 'owner' && OwnerAccess::eligible()) $nxNavigation['Infraestructura'][] = ['/admin/owner','Owner · licencias'];

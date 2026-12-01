@@ -1,5 +1,17 @@
 # Actualizaciones de GoldenSiteCMS
 
+## Actualizaciones incluidas desde 1.0.41
+
+El acceso **Actualizaciones y respaldos** del menú abre el instalador oficial aunque Release & Backup PRO no tenga licencia. Reutiliza el mismo canal, preparación y motor de instalación; no hay un segundo actualizador. Solo permite las rutas exactas de la pantalla y de preparación/instalación. Crear snapshots y descargar respaldos privados conserva la comprobación de licencia. El catálogo puede seguir ofreciendo esas funciones avanzadas como PRO.
+
+El acceso sigue reservado al administrador completo. Se conservan CSRF, contraseña actual, firma oficial, versión y edición de origen, límites de intentos, inspección antivirus global y respaldo automático previo a la instalación. Una preparación desconocida o una contraseña incorrecta no instala archivos. Los administradores delegados no adquieren permisos por disponer del enlace.
+
+Este cambio no instala automáticamente actualizaciones ni publica paquetes en el canal. Las instalaciones antiguas conservan su comportamiento hasta aplicar el parche. Si la versión anterior impide abrir el panel por falta de licencia, su operador debe utilizar el instalador de actualizaciones por consola ya existente y el mismo paquete firmado; no debe cambiar la categoría del módulo ni desactivar controles para instalarlo. Antes de actualizar, comprobar edición, origen, firma y respaldo.
+
+La creación avanzada de ZIP no incluye la configuración privada completa ni todas las claves o datos externos al conjunto de carpetas respaldado. Conservar esos elementos por separado y comprobar la recuperación en un entorno aislado.
+
+La prueba `tests/core-updates.php`, ejecutada por `tests/install.php` con `GOLDENSITE_TEST_CORE_UPDATES=1`, verifica el acceso sin licencia, el cierre de las operaciones avanzadas, CSRF, contraseña, identificadores de preparación y separación de roles. El arnés admite además una instalación de origen y un parche firmado para comprobar la actualización real con conservación de datos.
+
 ## Consolidación 1.0.37
 
 Revisión de distribución **r2**: el parche compacto conserva la comprobación antivirus y la firma. Reutiliza únicamente dependencias, recursos y base geográfica cuyos bytes coinciden con el instalador de origen; incluye el código propio como conjunto de reparación y repone el lector MaxMind. Reduce el trabajo de subida/análisis en alojamientos donde el ZIP completo supera el presupuesto antivirus de 12 segundos. El generador acepta `--compact` después del instalador base. La revisión no cambia la versión de aplicación ni desactiva controles. Usa el ZIP y la firma que llevan juntos el sufijo `r2`.

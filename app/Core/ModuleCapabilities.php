@@ -44,7 +44,7 @@ final class ModuleCapabilities
         'academy'=>'Cursos con evaluación opcional por lección y certificado tras completar el programa.',
         'events'=>'Eventos de acceso por reserva, con aforo y QR validado por personal autorizado.',
         's3-connector'=>'Copia a un bucket de Amazon S3 con cifrado del lado de Goldensite y restaura si falta el archivo local. Requiere un bucket privado y credenciales de alcance limitado.',
-        'release-backup'=>'Prepara ZIP firmados con versión de origen y destino. La consola respalda SQL y código, instala cambios aditivos y conserva un punto de recuperación.',
+        'release-backup'=>'Respaldos avanzados con licencia. Las actualizaciones oficiales firmadas están incluidas, se instalan desde el panel y conservan un respaldo automático de SQL y código para recuperación.',
         'dating'=>'Alta explícita de mayores de edad, confirmación de correo, moderación de perfiles y fotos privadas, coincidencias mutuas, mensajes, bloqueo, denuncias e historias. Los pagos reales requieren pasarela; los créditos virtuales no son dinero depositado.',
     ];
     public static function report(): array

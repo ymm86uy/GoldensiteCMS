@@ -19,9 +19,7 @@ class ReleaseBackupController
         if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') \App\Core\RequestGuard::csrf();
         if (session_status() === PHP_SESSION_NONE) session_start();
 
-        if (class_exists('\App\Core\LicenseMiddleware')) {
-            LicenseMiddleware::enforce('goldensite-release-backup', 'Goldensite Release Manager & Advanced Backup PRO', '$350/licencia');
-        }
+        $advancedBackup = \App\Core\LicenseEngine::isLicenseActive('release-backup');
 
         $msg = $_SESSION['release_msg'] ?? null;
         $errorMessage = $_SESSION['release_error'] ?? null;
@@ -33,7 +31,7 @@ class ReleaseBackupController
             catch (\RuntimeException $e) { error_log('Release integrity failed: '.$e->getMessage()); http_response_code(503); $errorMessage='No se pudo completar la comprobación. Revisa la referencia oficial y el registro del servidor.'; }
         }
 
-        $title = "Goldensite Release Manager & Advanced Backup PRO";
+        $title = 'Actualizaciones y respaldos · Goldensite';
         $csrfToken = Csrf::generate();
         $commercial = ProductEdition::current() === 'commercial';
         $offer = null;
@@ -55,7 +53,7 @@ class ReleaseBackupController
 
         $backupDir = dirname(__DIR__, 3) . '/storage/backups';
         $backups = [];
-        if (is_dir($backupDir)) {
+        if ($advancedBackup && is_dir($backupDir)) {
             $files = array_diff(scandir($backupDir), ['.', '..']);
             foreach ($files as $file) {
                 if (str_ends_with($file, '.zip') || str_ends_with($file, '.sql')) {
@@ -74,10 +72,10 @@ class ReleaseBackupController
         <div class="container-fluid" style="padding: 1rem 0;">
             <div style="margin-bottom: 2rem;">
                 <h1 style="font-size: 1.75rem; font-weight: bold; color: #fff; display: flex; align-items: center; gap: 0.75rem;">
-                    📦 Goldensite Release Manager & Advanced Backup
-                    <span style="background: #22c55e; color: #0f172a; font-size: 0.75rem; padding: 0.2rem 0.6rem; border-radius: 4px; font-weight: bold;">PRO LICENCIADO</span>
+                    Actualizaciones y respaldos
+                    <span class="nx-tag"><?= $advancedBackup ? 'RESPALDOS PRO DISPONIBLES' : 'ACTUALIZACIONES INCLUIDAS' ?></span>
                 </h1>
-                <p style="color: #94a3b8; font-size: 0.95rem; margin-top: 0.25rem;">Control de versiones de despliegues, respaldos de código y base de datos, y preparación de actualizaciones oficiales.</p>
+                <p class="nx-note">Las actualizaciones oficiales firmadas están incluidas en GoldenSiteCMS. La creación y descarga de respaldos avanzados requiere una licencia de Release & Backup.</p>
             </div>
 
             <?php $integrityAction='/admin/backups'; require dirname(__DIR__,3).'/views/admin/partials/release-integrity.php'; ?>
@@ -92,11 +90,12 @@ class ReleaseBackupController
 
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.5rem;">
                 <!-- Crear Snapshot -->
+                <?php if ($advancedBackup): ?>
                 <div style="background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 1.5rem;">
                     <h3 style="color: #38bdf8; font-size: 1.1rem; font-weight: bold; margin-bottom: 0.5rem;">
                         ⚡ Generar Snapshot del CMS
                     </h3>
-                    <p style="color: #94a3b8; font-size: 0.85rem; margin-bottom: 1.25rem;">Crea un paquete comprimido (.ZIP) con todos los archivos del CMS, dependencias Vendor, configuraciones y dump completo de MySQL.</p>
+                    <p class="nx-note">Crea un ZIP con el código, medios y almacenes incluidos en el respaldo, dependencias y exportación SQL. Conserva por separado la configuración privada y las claves. Comprueba la recuperación en un entorno aislado.</p>
 
                     <form action="/admin/release-backup/create" method="POST"><input type="hidden" name="csrf_token" value="<?= htmlspecialchars(\App\Core\Csrf::generate(), ENT_QUOTES, 'UTF-8') ?>">
                         
@@ -105,11 +104,14 @@ class ReleaseBackupController
                             <input type="text" name="release_tag" placeholder="Ej. v1.2.0-stable" required style="width: 100%; background: #0f172a; border: 1px solid #475569; color: #fff; padding: 0.65rem; border-radius: 6px; font-size: 0.9rem;">
                         </div>
                         <button type="submit" style="width: 100%; background: #38bdf8; color: #0f172a; border: none; padding: 0.75rem; font-weight: bold; border-radius: 6px; cursor: pointer;">
-                            📦 Crear Backup Completo (.ZIP + SQL)
+                            Crear respaldo (.ZIP + SQL)
                         </button>
                     </form>
                 </div>
 
+                <?php else: ?>
+                <section class="nx-card" aria-label="Respaldos avanzados"><h2>Release & Backup PRO</h2><p>Crea y descarga respaldos completos con una licencia válida. La instalación de una actualización conserva su respaldo automático de recuperación sin exigir esta licencia.</p><a class="nx-btn" href="<?= htmlspecialchars(\App\Core\AdminPath::url('/admin/plugins'), ENT_QUOTES, 'UTF-8') ?>">Ver módulo y licencia</a></section>
+                <?php endif; ?>
                 <!-- Desplegar Parche de Actualización del Core -->
                 <div style="background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 1.5rem;">
                     <h3 style="margin-bottom:.5rem">Actualizar GoldenSiteCMS</h3>
@@ -162,6 +164,7 @@ class ReleaseBackupController
             </div>
 
             <!-- Historial de Backups -->
+            <?php if ($advancedBackup): ?>
             <div style="background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 1.5rem; margin-top: 1.5rem;">
                 <h3 style="color: #a855f7; font-size: 1.1rem; font-weight: bold; margin-bottom: 0.5rem;">
                     🔄 Historial de Versiones Generadas
@@ -187,6 +190,7 @@ class ReleaseBackupController
                     </div>
                 <?php endif; ?>
             </div>
+            <?php endif; ?>
         </div>
         <?php
         $content = ob_get_clean();
@@ -253,6 +257,7 @@ class ReleaseBackupController
     public function create(): void
     {
         Auth::requireAdmin();
+        LicenseMiddleware::enforce('release-backup', 'Goldensite Release & Backup PRO', '');
         if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') \App\Core\RequestGuard::csrf();
         if (session_status() === PHP_SESSION_NONE) session_start();
 
@@ -354,6 +359,7 @@ class ReleaseBackupController
     public function download(string $name): void
     {
         Auth::requireAdmin();
+        LicenseMiddleware::enforce('release-backup', 'Goldensite Release & Backup PRO', '');
         if (!\App\Core\IdentityAccess::superuser()) { http_response_code(403); return; }
         if (!preg_match('/^(?:release_[A-Za-z0-9_.-]+\.(?:zip|sql)|before-(?:joomla-catalog|catalog|migration)-[0-9]{8}-[0-9]{6}-[a-f0-9]{10,12}\.sql|pre-update-[a-f0-9]{32}\.sql)$/D', $name)) { http_response_code(404); return; }
         $root = realpath(dirname(__DIR__, 3) . '/storage/backups');

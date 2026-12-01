@@ -21,6 +21,10 @@ final class ModuleGate
     }
     public static function admin(string $path): void
     {
+        // Official core updates remain available independently of the backup license.
+        // Exact paths only: snapshot creation and private downloads retain their gate.
+        if (in_array($path, ['/admin/backups', '/admin/release-backup',
+            '/admin/release-backup/apply-update', '/admin/release-backup/install-prepared'], true)) return;
         $aliases = ['analytics'=>'native-metrics','maintenance'=>'maintenance-mode','site-health'=>'site-health','posts'=>'blog','chat-moderation'=>'live-chat','downloads' => 'server-downloads', 'paywall' => 'digital-vault', 'commerce' => 'commerce-sales', 'sales' => 'commerce-sales', 'importer' => 'universal-importer', 'migrator' => 'universal-importer', 'seo-tracker' => 'seo-analytics', 'seo-settings' => 'seo-analytics', 'backups' => 'release-backup'];
         if (!preg_match('~^/admin/([^/]+)(?:/|$)~D', $path, $match)) return;
         $id = $aliases[$match[1]] ?? ModuleCatalog::canonical($match[1]);

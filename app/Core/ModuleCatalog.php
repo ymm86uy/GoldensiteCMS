@@ -91,7 +91,7 @@ final class ModuleCatalog
             ['id' => 'db-cleaner', 'name' => 'Goldensite Database Cleaner PRO', 'is_pro' => true, 'price_def' => '$40.00', 'url' => '/admin/db-cleaner', 'desc' => 'Depuración y optimización de base de datos.'],
             ['id' => 'automation-hub', 'name' => 'Goldensite Automation Hub PRO', 'is_pro' => true, 'price_def' => '$38.99/mes', 'url' => '/admin/automation-hub', 'desc' => 'Reglas con condiciones, eventos, demoras y acciones en cola; requiere trabajador para envíos externos.'],
             ['id' => 'sso', 'name' => 'Goldensite SSO & SCIM Enterprise PRO', 'is_pro' => true, 'price_def' => '$80.00', 'url' => '/admin/sso', 'desc' => 'Acceso corporativo por SAML 2.0 y aprovisionamiento de cuentas con SCIM 2.0.'],
-            ['id' => 'release-backup', 'name' => 'Goldensite Release & Backup PRO', 'is_pro' => true, 'price_def' => '$35.00', 'url' => '/admin/backups', 'desc' => 'Respaldos privados y actualizaciones ZIP firmadas, con instalación por consola y recuperación de código.'],
+            ['id' => 'release-backup', 'name' => 'Goldensite Release & Backup PRO', 'is_pro' => true, 'price_def' => '$35.00', 'url' => '/admin/backups', 'desc' => 'Creación y descarga de respaldos privados. Las actualizaciones oficiales firmadas se instalan desde el panel y están incluidas sin licencia PRO.'],
             ['id' => 'dating', 'name' => 'Goldensite Love Dating PRO', 'is_pro' => true, 'price_def' => '$24.99/mes', 'url' => '/admin/dating', 'desc' => 'Plataforma profesional de citas, coincidencias y chat VIP.']
         ];
         $manifest=dirname(__DIR__,2).'/modules/GoldensiteForum/module.json';
