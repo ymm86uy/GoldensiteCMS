@@ -139,3 +139,15 @@ jobs:
         run: |
           php -r '$db=new PDO("mysql:host=127.0.0.1;dbname=goldensite_test_ci","root",getenv("DB_PASS")); $db->exec("CREATE DATABASE goldensite_test_ci_core_updates CHARACTER SET utf8mb4");'
           php tests/install.php "$RUNNER_TEMP/commercial.zip"
+      - name: Comprobar páginas y marca compartida sin sobrescribir contenido
+        env:
+          DB_HOST: 127.0.0.1
+          DB_PORT: 3306
+          DB_USER: root
+          DB_PASS: ci-only-password
+          GOLDENSITE_TEST_DB: goldensite_test_ci_studio_pages
+          GOLDENSITE_TEST_STUDIO_PAGES: '1'
+          GOLDENSITE_INSTALL_TEST_PORT: '18091'
+        run: |
+          php -r '$db=new PDO("mysql:host=127.0.0.1;dbname=goldensite_test_ci","root",getenv("DB_PASS")); $db->exec("CREATE DATABASE goldensite_test_ci_studio_pages CHARACTER SET utf8mb4");'
+          php tests/install.php "$RUNNER_TEMP/commercial.zip"

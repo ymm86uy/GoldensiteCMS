@@ -4,13 +4,27 @@ La edición Comercial incorpora desde 1.0.40 un recorrido visual dentro del estu
 
 ## Recorrido
 
+### Sitios con varias páginas desde 1.0.43
+
+El selector **Estructura de tu web** conserva la portada con secciones y añade **Inicio y páginas independientes**. Cada sección activa genera una página en el almacén editorial existente, con dirección `/page/{dirección}` configurable y un enlace vinculado en Navegación. No hay tablas ni usuarios paralelos. La vista previa permite revisar Inicio, Servicios, Nosotros o Contacto sin publicar.
+
+Guardar el borrador no crea páginas ni menús públicos. Publicar exige la contraseña del administrador completo y la revisión vigente. La portada, las páginas nuevas, sus historiales y enlaces se guardan en la misma transacción. Si una dirección corresponde a una página ajena, se cancela toda la publicación y se solicita otra dirección. No se adopta ni reemplaza ese contenido automáticamente.
+
+Las páginas generadas comparten nombre, logotipo, diseño, colores y tipografía de la composición publicada. Utilizan los procesadores actuales de formularios, contenido protegido y presentación pública. Los enlaces de la portada siguen la dirección vigente y omiten páginas retiradas o eliminadas. La política de scripts restringida se mantiene también en estas páginas.
+
+Cada página puede editarse en Páginas. El Estudio conserva una referencia al documento y su revisión, sin duplicar su contenido en otra base de datos. Si el documento cambia, se retira o se elimina desde Páginas, una publicación posterior del Estudio conserva esa decisión y avisa al administrador. Las páginas sin cambios independientes pueden actualizarse desde el Estudio sin duplicar documentos ni menús. Las páginas independientes editadas conservan la marca compartida mientras el modo multipágina esté publicado.
+
+Cambiar a portada única o desactivar una sección no elimina ni retira automáticamente documentos existentes: se administran desde Páginas y Navegación. El historial de portadas recupera la composición como borrador; no restaura en lote el historial de las páginas. Cada documento utiliza EditorialHistory y su recuperación editorial habitual. Para enlazar el botón principal con una nueva página, utiliza su dirección `/page/{dirección}`.
+
+Esta entrega mantiene las tres secciones existentes; no incorpora todavía una biblioteca adicional de bloques, autoguardado ni selección visual de otros módulos. La edición Owner conserva su entrada avanzada predeterminada y la compatibilidad de presentación compartida.
+
 1. Elige **Estudio creativo** o **Consultoría**. Son composiciones distintas, con una dirección clara y otra oscura.
 2. Define nombre, color y tipografía. Selecciona un logotipo y una imagen desde la biblioteca o súbelos con el cargador nativo. Si no eliges imagen, se usa una composición gráfica local.
 3. Edita la presentación, servicios, nosotros y contacto. Puedes activar secciones y cambiar su orden con las flechas, también usando el teclado.
 4. Guarda el borrador. La portada publicada permanece vigente hasta confirmar una publicación.
 5. Revisa escritorio, tableta y móvil. Un administrador completo puede publicar confirmando su contraseña actual.
 
-Esta primera entrega compone una portada de una página, con navegación entre secciones y enlaces al contacto existente. Las páginas internas se siguen gestionando desde Páginas, enlazado en el estudio. No crea automáticamente documentos internos ni sustituye sus URL.
+En 1.0.40 el recorrido componía una portada de una página. Desde 1.0.43 se puede elegir el modo multipágina descrito arriba. Las páginas internas siguen siendo documentos del editor de Páginas existente.
 
 ## Módulos y medios existentes
 

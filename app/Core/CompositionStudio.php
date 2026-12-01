@@ -16,13 +16,22 @@ final class CompositionStudio
             'service_1_title'=>'Estrategia','service_1_text'=>'Define un rumbo claro para tu siguiente etapa.',
             'service_2_title'=>'Diseño','service_2_text'=>'Convierte tus ideas en una experiencia con identidad.',
             'service_3_title'=>'Desarrollo','service_3_text'=>'Haz realidad un proyecto preparado para crecer.',
-            'sections'=>['services','about','contact'],'form_id'=>'0'];
+            'sections'=>['services','about','contact'],'form_id'=>'0','site_mode'=>'single',
+            'services_slug'=>'servicios','about_slug'=>'nosotros','contact_slug'=>'contacto'];
     }
 
     public static function guided(array $input): array
     {
         if (($input['schema']??null)!==self::SCHEMA) throw new \InvalidArgumentException('Formato de composición desconocido.');
         $data=['schema'=>self::SCHEMA];
+        $data['site_mode']=$input['site_mode']??'single';
+        if (!is_string($data['site_mode']) || !in_array($data['site_mode'],['single','multipage'],true)) throw new \InvalidArgumentException('Selecciona una estructura de sitio válida.');
+        foreach (['services'=>'servicios','about'=>'nosotros','contact'=>'contacto'] as $section=>$slug) {
+            $value=$input[$section.'_slug']??$slug;
+            if (!is_string($value)||strlen($value)>100||!preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/D',$value)) throw new \InvalidArgumentException('Usa una dirección con letras minúsculas, números y guiones.');
+            $data[$section.'_slug']=$value;
+        }
+        if (count(array_unique([$data['services_slug'],$data['about_slug'],$data['contact_slug']]))!==3) throw new \InvalidArgumentException('Cada página necesita una dirección distinta.');
         foreach (['preset'=>20,'font'=>30,'accent'=>7,'name'=>100,'eyebrow'=>80,'headline'=>200,'description'=>1500,'cta'=>60,'url'=>255,
             'image'=>255,'image_alt'=>200,'logo'=>255,'services_title'=>150,'about_title'=>180,'about_text'=>1800,'contact_title'=>180,'contact_text'=>1000,
             'service_1_title'=>100,'service_1_text'=>500,'service_2_title'=>100,'service_2_text'=>500,'service_3_title'=>100,'service_3_text'=>500,'form_id'=>10] as $key=>$max) {
@@ -45,6 +54,105 @@ final class CompositionStudio
         return $data;
     }
 
+    public static function publishedSpec(): ?array
+    {
+        if (Settings::get('use_ai_frontend')!=='1') return null;
+        return self::snapshot(Settings::get('builder_published_spec','{}'),Settings::get('custom_ai_frontend'))?:null;
+    }
+
+    public static function revision(): string
+    {
+        $published=Settings::get('custom_ai_frontend');
+        return hash('sha256',Settings::get('builder_draft_html',$published)."\0".$published."\0".Settings::get('use_ai_frontend','0')."\0".Settings::get('builder_draft_spec','{}'));
+    }
+
+    public static function managedPages(): array
+    {
+        $map=json_decode(Settings::get('builder_site_pages','{}'),true,8);
+        return is_array($map)?array_intersect_key($map,array_flip(['services','about','contact'])):[];
+    }
+
+    /** Called inside the existing studio publication transaction and row lock. */
+    public static function publishPages(array $data): array
+    {
+        $db=Database::getInstance();
+        if (!$db->getConnection()->inTransaction()) throw new \LogicException('La publicación requiere una transacción.');
+        $map=self::managedPages();$preserved=0;$events=[];
+        if (($data['site_mode']??'single')!=='multipage') return compact('preserved','events');
+        foreach ($data['sections'] as $section) {
+            $entry=$map[$section]??null;
+            $old=$entry?$db->fetch('SELECT * FROM goldensite_pages WHERE id=? FOR UPDATE',[(int)($entry['id']??0)]):null;
+            // Manual edits, unpublishing and deletion remain authoritative.
+            if ($entry && (!$old || !hash_equals((string)($entry['revision']??''),EditorialHistory::fingerprint($old)))) { $preserved++; continue; }
+            $slug=$data[$section.'_slug'];
+            $collision=$db->fetch('SELECT id FROM goldensite_pages WHERE slug=? FOR UPDATE',[$slug]);
+            if ($collision && (int)$collision['id']!==(int)($old['id']??0)) throw new \InvalidArgumentException('Ya existe la página «'.$slug.'». Elige otra dirección; su contenido se conserva.');
+            $title=$data[$section.'_title'];
+            $content=self::sectionContent($data,$section);
+            if ($old) {
+                $id=(int)$old['id'];
+                if ($old['title']!==$title || $old['slug']!==$slug || $old['content']!==$content) {
+                    EditorialHistory::record('page',$old,null);
+                    $db->execute('UPDATE goldensite_pages SET title=?,slug=?,content=? WHERE id=?',[$title,$slug,$content,$id]);
+                }
+            } else {
+                $db->execute("INSERT INTO goldensite_pages (title,slug,content,status,is_published) VALUES (?,?,?,'published',1)",[$title,$slug,$content]);
+                $id=(int)$db->getConnection()->lastInsertId();
+                $db->execute("INSERT INTO goldensite_menus (page_id,title,url,sort_order,visibility,is_active) VALUES (?,?,?,?,'all',1)",[$id,['services'=>'Servicios','about'=>'Nosotros','contact'=>'Contacto'][$section],'/page/'.$slug,50+array_search($section,$data['sections'],true)]);
+            }
+            $row=$db->fetch('SELECT * FROM goldensite_pages WHERE id=?',[$id]);
+            EditorialHistory::record('page',$row,Auth::user());
+            $map[$section]=['id'=>$id,'revision'=>EditorialHistory::fingerprint($row)];
+            if (!$old || $old['content']!==$content || $old['title']!==$title || $old['slug']!==$slug) {
+                $events[]=['id'=>$id,'title'=>$title,'status'=>'published'];
+                WebhookEngine::enqueue('page_published','Página publicada: '.$title);
+            }
+        }
+        Settings::set('builder_site_pages',json_encode($map,JSON_THROW_ON_ERROR));
+        return compact('preserved','events');
+    }
+
+    public static function pageLinks(array $data,bool $preview=false): array
+    {
+        $links=[];$map=self::managedPages();$targets=[];
+        if (($data['site_mode']??'single')==='multipage') foreach (Navigation::publicItems() as $item) {
+            if (!empty($item['page_id']) && (int)$item['parent_id']===0) $targets[(int)$item['page_id']]=$item['url'];
+        }
+        foreach ($data['sections'] as $section) {
+            if (($data['site_mode']??'single')!=='multipage') { $links[$section]='/#'.$section; continue; }
+            $url=$targets[(int)($map[$section]['id']??0)]??null;
+            if ($url!==null) $links[$section]=$url;
+            elseif ($preview) $links[$section]='/page/'.$data[$section.'_slug'];
+        }
+        return $links;
+    }
+
+    public static function sectionContent(array $data,string $section): string
+    {
+        if (!in_array($section,['services','about','contact'],true)) throw new \InvalidArgumentException('Página desconocida.');
+        $data['sections']=[$section];$e=ConsoleView::escape(...);
+        ob_start();require dirname(__DIR__,2).'/views/frontend/partials/studio-sections.php';return (string)ob_get_clean();
+    }
+
+    public static function renderGuided(array $data,?array $studioPage=null,bool $preview=false): string
+    {
+        $e=ConsoleView::escape(...);$links=self::pageLinks($data,$preview);
+        ob_start();require dirname(__DIR__,2).'/views/frontend/studio-site.php';return (string)ob_get_clean();
+    }
+
+    public static function pageDocument(array $page): ?string
+    {
+        $data=self::publishedSpec();
+        if (!$data || ($data['site_mode']??'single')!=='multipage') return null;
+        foreach (self::managedPages() as $entry) if ((int)($entry['id']??0)===(int)$page['id']) return self::renderGuided($data,$page);
+        return null;
+    }
+
+    public static function restrictedHeaders(): void
+    {
+        header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'");
+    }
+
     public static function imagePath(string $url): string
     {
         if (!preg_match('~^/uploads/[A-Za-z0-9_./% -]+\.(?:jpe?g|png|webp|gif)$~iD',$url)) throw new \InvalidArgumentException('Selecciona una imagen de la biblioteca local.');
@@ -55,10 +163,8 @@ final class CompositionStudio
 
     public static function publishedTypography(): ?array
     {
-        $saved=json_decode(Settings::get('builder_published_spec','{}'),true);
-        if (Settings::get('use_ai_frontend')!=='1' || !is_array($saved) || ($saved['schema']??null)!==self::SCHEMA
-            || !is_string($saved['html_sha256']??null) || !hash_equals($saved['html_sha256'],hash('sha256',Settings::get('custom_ai_frontend')))
-            || !isset(Typography::fonts()[$saved['font']??''])) return null;
+        $saved=self::publishedSpec();
+        if (!$saved || !isset(Typography::fonts()[$saved['font']??''])) return null;
         return ['typography_json'=>json_encode(['font'=>$saved['font'],'size'=>16,'heading'=>80],JSON_THROW_ON_ERROR)];
     }
 
@@ -99,12 +205,11 @@ final class CompositionStudio
         return $data;
     }
 
-    public static function generate(array $data): string
+    public static function generate(array $data,bool $preview=false): string
     {
         if (($data['schema']??null)===self::SCHEMA) {
             $data=self::guided($data);
-            $e=ConsoleView::escape(...);
-            ob_start(); require dirname(__DIR__,2).'/views/frontend/studio-site.php'; return (string)ob_get_clean();
+            return self::renderGuided($data,null,$preview);
         }
         $e = ConsoleView::escape(...);
         $preset = $data['template'];

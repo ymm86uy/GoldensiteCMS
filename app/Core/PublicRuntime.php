@@ -42,7 +42,7 @@ final class PublicRuntime
                 $page=self::$editorial;
                 if ($page) {
                     $seoTitle=trim((string)($page['meta_title']??''))?:($page['title']??''); $description=trim((string)($page['meta_description']??''))?:Settings::get('site_description');
-                    $titleHtml=ConsoleView::escape($seoTitle.' · '.Settings::get('site_title','GoldenSiteCMS')); $body=preg_replace_callback('~<title\b[^>]*>.*?</title>~is',static fn()=>'<title>'.$titleHtml.'</title>',$body,1);
+                    $titleHtml=ConsoleView::escape($seoTitle.' · '.($page['site_brand']??Settings::get('site_title','GoldenSiteCMS'))); $body=preg_replace_callback('~<title\b[^>]*>.*?</title>~is',static fn()=>'<title>'.$titleHtml.'</title>',$body,1);
                     $metadata='<meta property="og:title" content="'.$titleHtml.'">'; if ($description!=='') $metadata.='<meta name="description" content="'.ConsoleView::escape($description).'"><meta property="og:description" content="'.ConsoleView::escape($description).'">';
                     if (($position=stripos($body,'</head>'))!==false) { $head=substr($body,0,$position); $head=preg_replace('~<meta\b(?=[^>]*(?:name|property)\s*=\s*["\x27](?:description|og:title|og:description)["\x27])[^>]*>~i','',$head); $body=$head.$metadata.substr($body,$position); }
                 }

@@ -2,6 +2,7 @@
     const form=document.querySelector('[data-guided-studio]');if(!form)return;
     const status=document.querySelector('[data-guided-status]'),uploadStatus=document.querySelector('[data-upload-status]');let dirty=false,timer,controller,sequence=0,uploading=false;
     const token=form.elements.namedItem('csrf_token').value;
+    const pagePicker=document.querySelector('[data-preview-page]');
     const message=text=>{status.textContent=text};
     async function preview(){
         const serial=++sequence;controller?.abort();controller=new AbortController();
@@ -13,6 +14,8 @@
         }catch(error){if(error.name!=='AbortError'&&serial===sequence)message(error.message||'No se pudo actualizar la vista previa.')}
     }
     function changed(){dirty=true;message('Cambios sin guardar');clearTimeout(timer);timer=setTimeout(preview,850)}
+    pagePicker?.addEventListener('change',()=>{clearTimeout(timer);preview()});
+    form.querySelectorAll('[name="sections[]"]').forEach(input=>input.addEventListener('change',()=>{if(!input.checked&&pagePicker?.value===input.value)pagePicker.value='home';if(pagePicker){const option=Array.from(pagePicker.options).find(option=>option.value===input.value);if(option)option.disabled=!input.checked}}));
     form.addEventListener('input',event=>{if(event.target.name!=='current_password'&&event.target.name!=='replace_draft')changed()});
     form.addEventListener('change',event=>{if(event.target.name!=='current_password'&&event.target.name!=='replace_draft')changed()});
     form.querySelectorAll('[data-move-section]').forEach(button=>button.addEventListener('click',()=>{const section=button.closest('[data-studio-section]'),parent=section.parentElement;if(button.dataset.moveSection==='up'&&section.previousElementSibling)parent.insertBefore(section,section.previousElementSibling);if(button.dataset.moveSection==='down'&&section.nextElementSibling)parent.insertBefore(section.nextElementSibling,section);button.focus();changed()}));

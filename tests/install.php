@@ -174,6 +174,11 @@ try {
         require __DIR__.'/core-updates.php';
         return;
     }
+    if (getenv('GOLDENSITE_TEST_STUDIO_PAGES')==='1') {
+        require __DIR__.'/studio-guided.php';
+        require __DIR__.'/studio-pages.php';
+        return;
+    }
     if (getenv('GOLDENSITE_TEST_GUIDED_STUDIO')==='1') {
         require __DIR__.'/studio-guided.php';
         return;

@@ -43,6 +43,16 @@ class PageController
 
             $contentRaw = $page['content'] ?? '';
             $processedContent = FrontendEngine::renderShortcodes(PaywallEngine::parse($contentRaw));
+            if ($isDynamicPage) {
+                $studioDocument=\App\Core\CompositionStudio::pageDocument(array_replace($page,['content'=>$processedContent]));
+                if ($studioDocument!==null) {
+                    \App\Core\CompositionStudio::restrictedHeaders();
+                    // The shared public typography follows the same published brand.
+                    \App\Core\PublicRuntime::$editorial=array_replace($page,\App\Core\CompositionStudio::publishedTypography()??[],['site_brand'=>\App\Core\CompositionStudio::publishedSpec()['name']]);
+                    echo \App\Core\FrontendRuntime::decorate($studioDocument);
+                    return;
+                }
+            }
 
             ob_start();
             ?>
