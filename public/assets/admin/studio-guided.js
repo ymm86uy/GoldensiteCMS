@@ -2,13 +2,14 @@
     const form=document.querySelector('[data-guided-studio]');if(!form)return;
     const status=document.querySelector('[data-guided-status]'),uploadStatus=document.querySelector('[data-upload-status]');let dirty=false,timer,controller,sequence=0,uploading=false;
     const token=form.elements.namedItem('csrf_token').value;
+    const endpoint=form.getAttribute('action');
     const pagePicker=document.querySelector('[data-preview-page]');
     const message=text=>{status.textContent=text};
     async function preview(){
         const serial=++sequence;controller?.abort();controller=new AbortController();
         const data=new FormData(form);data.delete('current_password');data.set('action','preview_guided');
         message('Actualizando vista previa…');
-        try{const response=await fetch(form.action,{method:'POST',body:data,credentials:'same-origin',signal:controller.signal,headers:{Accept:'application/json'}});const result=await response.json().catch(()=>{throw new Error("No se pudo completar la solicitud. Revisa la conexión y el WAF.")});
+        try{const response=await fetch(endpoint,{method:'POST',body:data,credentials:'same-origin',signal:controller.signal,headers:{Accept:'application/json'}});const result=await response.json().catch(()=>{throw new Error("No se pudo completar la solicitud. Revisa la conexión y el WAF.")});
             if(serial!==sequence)return;if(!response.ok||!result.html)throw new Error(result.error||'No se pudo actualizar la vista previa.');
             document.dispatchEvent(new CustomEvent('goldensite:studio-preview',{detail:{html:result.html}}));message('Cambios sin guardar · vista previa actualizada');
         }catch(error){if(error.name!=='AbortError'&&serial===sequence)message(error.message||'No se pudo actualizar la vista previa.')}
@@ -24,7 +25,7 @@
         if(!file){uploadStatus.textContent='Selecciona primero una imagen.';return}if(file.size>5242880){uploadStatus.textContent='Elige una imagen de hasta 5 MB.';return}
         if(uploading)return;uploading=true;uploadStatus.textContent='Validando y subiendo imagen…';
         try{const data=new FormData();data.set('csrf_token',token);data.set('action','upload_image');data.set('studio_image',file);
-            const response=await fetch(form.action,{method:'POST',body:data,credentials:'same-origin',headers:{Accept:'application/json'}});const result=await response.json().catch(()=>{throw new Error("No se pudo completar la solicitud. Revisa la conexión y el WAF.")});
+            const response=await fetch(endpoint,{method:'POST',body:data,credentials:'same-origin',headers:{Accept:'application/json'}});const result=await response.json().catch(()=>{throw new Error("No se pudo completar la solicitud. Revisa la conexión y el WAF.")});
             if(!response.ok||!result.url)throw new Error(result.error||'La protección de cargas no permitió subir la imagen. Revisa el WAF.');
             const target=document.querySelector('[data-studio-upload-target]').value;
             for(const select of form.querySelectorAll('[data-studio-image-select]')){const option=document.createElement('option');option.value=result.url;option.textContent=file.name;select.append(option);if(select.name===target)select.value=result.url}
