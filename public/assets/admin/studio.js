@@ -6,7 +6,8 @@
         doc.querySelectorAll('script,base,iframe,object,embed,meta[http-equiv],link').forEach(node=>node.remove());
         doc.querySelectorAll('a,area,form,[ping]').forEach(node=>{for(const attr of ['href','action','ping','target','formaction'])node.removeAttribute(attr)});
         const policy=doc.createElement('meta');policy.httpEquiv='Content-Security-Policy';
-        policy.content="default-src 'none'; style-src 'unsafe-inline'; img-src "+location.origin+"/uploads/ data:; base-uri 'none'; form-action 'none'";
+        const ownerAssets=doc.documentElement.hasAttribute('data-owner-palette')?' '+location.origin+'/assets/owner-site/':'';
+        policy.content="default-src 'none'; style-src 'unsafe-inline'; img-src "+location.origin+"/uploads/"+ownerAssets+" data:; base-uri 'none'; form-action 'none'";
         doc.head.prepend(policy);
         doc.querySelectorAll('.gs-form-slot').forEach(slot=>{if(/^\[goldensite_form id="\d+"\]$/.test(slot.textContent.trim())){slot.textContent='Tu formulario de Form Builder aparecerá aquí al publicar.';slot.classList.add('gs-form-preview')}});
         doc.querySelectorAll('.gs-gallery-slot').forEach(slot=>{if(/^\[goldensite_gallery id="\d+"\]$/.test(slot.textContent.trim())){slot.textContent='Tu carrusel de Gallery & Motion FX aparecerá aquí al publicar.';slot.classList.add('gs-form-preview')}});

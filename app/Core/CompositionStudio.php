@@ -45,6 +45,7 @@ final class CompositionStudio
 
     public static function guided(array $input,bool $complete=false): array
     {
+        if (($input['schema']??null)==='goldensite-owner-frontpage-1' && class_exists(OwnerFrontpage::class)) return OwnerFrontpage::validate($input);
         if (($input['schema']??null)!==self::SCHEMA) throw new \InvalidArgumentException('Formato de composición desconocido.');
         $data=['schema'=>self::SCHEMA];
         $data['site_mode']=$input['site_mode']??'single';
@@ -202,6 +203,7 @@ final class CompositionStudio
 
     public static function renderGuided(array $data,?array $studioPage=null,bool $preview=false): string
     {
+        if (($data['schema']??null)==='goldensite-owner-frontpage-1' && class_exists(OwnerFrontpage::class)) return OwnerFrontpage::render($data,$preview);
         $e=ConsoleView::escape(...);$links=self::pageLinks($data,$preview);
         ob_start();require dirname(__DIR__,2).'/views/frontend/studio-site.php';return (string)ob_get_clean();
     }
@@ -238,7 +240,9 @@ final class CompositionStudio
     {
         if (strlen($json)>65536) return [];
         $data=json_decode($json,true,12);
-        return is_array($data) && ($data['schema']??null)===self::SCHEMA && is_string($data['html_sha256']??null)
+        $schema=is_array($data)?($data['schema']??null):null;
+        $known=$schema===self::SCHEMA || ($schema==='goldensite-owner-frontpage-1' && ProductEdition::current()==='owner' && class_exists(OwnerFrontpage::class));
+        return is_array($data) && $known && is_string($data['html_sha256']??null)
             && hash_equals($data['html_sha256'],hash('sha256',$html))?$data:[];
     }
 
@@ -273,6 +277,7 @@ final class CompositionStudio
 
     public static function generate(array $data,bool $preview=false): string
     {
+        if (($data['schema']??null)==='goldensite-owner-frontpage-1' && class_exists(OwnerFrontpage::class)) return OwnerFrontpage::render(OwnerFrontpage::validate($data),$preview);
         if (($data['schema']??null)===self::SCHEMA) {
             $data=self::guided($data);
             return self::renderGuided($data,null,$preview);

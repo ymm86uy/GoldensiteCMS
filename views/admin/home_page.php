@@ -1,4 +1,5 @@
 <?php $adminUrl=\App\Core\AdminPath::url(...); ?>
+<?php if (\App\Core\ProductEdition::current()==='owner' && class_exists(\App\Core\OwnerFrontpage::class)): ?><p class="nx-alert"><a href="<?= $e($adminUrl('/admin/ai-builder')) ?>?mode=owner">Editar la nueva portada animada del Owner ↗</a> · Borradores, vista previa e historial en el Estudio.</p><?php endif ?>
 <div class="nx-page-head">
     <div><h1>Página de inicio</h1><p>Edita la portada del tema, publicada en <code>/</code> cuando es la portada activa.</p></div>
     <div class="nx-actions"><a class="nx-btn" href="<?= $e($adminUrl('/admin/pages')) ?>">Volver a Páginas</a><a class="nx-btn" href="/" target="_blank" rel="noopener">Ver sitio ↗</a></div>

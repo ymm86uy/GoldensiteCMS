@@ -4,6 +4,7 @@ final class ThemeCatalog
 {
     public static function all(): array {
         return [
+            ['folder'=>'goldensite-orbita','name'=>'GoldenSite Órbita','description'=>'Identidad cálida en naranja y ciruela, con contraste profundo y superficies sobrias.','bg_color'=>'#2c1234','accent_color'=>'#e95420'],
             ['folder' => 'cyberpunk-cyan', 'name' => 'Cyberpunk Cyan Matrix', 'description' => 'Interfaz oscura cibernética con bordes cian neón incandescentes y tarjetas traslúcidas.', 'bg_color' => '#07090e', 'accent_color' => '#00f3ff'],
             ['folder' => 'dark-glass-violet', 'name' => 'Dark Glassmorphism Violet', 'description' => 'Ecosistema de cristal flotante con efectos de desenfoque y magenta resplandeciente.', 'bg_color' => '#0a0518', 'accent_color' => '#ff007f'],
             ['folder' => 'neon-emerald', 'name' => 'High-Tech Neon Emerald', 'description' => 'Consola táctica de alto rendimiento con detalles en verde esmeralda neón.', 'bg_color' => '#050c08', 'accent_color' => '#00ff66'],
@@ -34,6 +35,7 @@ final class ThemeCatalog
     }
     public static function palettes(): array {
 return [
+    'goldensite-orbita'=>['bg'=>'#2c1234','card'=>'#432047','accent'=>'#e95420','glow'=>'rgba(233,84,32,0.25)'],
     'cyberpunk-cyan'    => ['bg' => '#07090e', 'card' => 'rgba(15, 23, 42, 0.85)', 'accent' => '#00f3ff', 'glow' => 'rgba(0, 243, 255, 0.4)'],
     'dark-glass-violet' => ['bg' => '#0a0518', 'card' => 'rgba(30, 15, 50, 0.8)', 'accent' => '#ff007f', 'glow' => 'rgba(255, 0, 127, 0.4)'],
     'neon-emerald'      => ['bg' => '#050c08', 'card' => 'rgba(10, 30, 20, 0.85)', 'accent' => '#00ff66', 'glow' => 'rgba(0, 255, 102, 0.4)'],

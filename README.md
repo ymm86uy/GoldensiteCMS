@@ -1,6 +1,6 @@
 # GoldenSiteCMS Comercial
 
-Código de GoldenSiteCMS Comercial 1.0.47, con las mejoras acumuladas de esta edición.
+Código de GoldenSiteCMS Comercial 1.0.48, con las mejoras acumuladas de esta edición.
 
 ## Requisitos
 
@@ -37,3 +37,7 @@ Software propietario de GoldenSiteCMS. La disponibilidad del código en un repos
 
 
 
+
+## Novedades 1.0.48
+
+GoldenSite Órbita añade una paleta nativa en naranja y ciruela al catálogo de estilos. Conserva el Estudio visual, sus borradores, publicación y recuperación. La portada promocional y el editor exclusivo de Owner no se incluyen en Comercial.

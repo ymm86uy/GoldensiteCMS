@@ -45,7 +45,8 @@ final class StudioController
                 }
                 $failedHtml = is_string($_POST['html_code']??null)?substr($_POST['html_code'],0,1048576):null;
                 $_SESSION['studio_notice'] = $this->save($db,$action,$canPublish);
-                header('Location: '.$base.(($_POST['editor_mode']??'')==='advanced'?'?mode=advanced':''),true,302);
+                $mode=$_POST['editor_mode']??'';
+                header('Location: '.$base.(in_array($mode,['advanced','owner'],true)?'?mode='.$mode:''),true,302);
                 return;
             } catch (\InvalidArgumentException $error) {
                 http_response_code(422);
@@ -91,6 +92,10 @@ final class StudioController
         }
         $editorMode=$guidedMode?'guided':'advanced';
         $versions = $db->fetchAll('SELECT v.id,v.created_at,u.username FROM goldensite_builder_versions v LEFT JOIN users u ON u.id=v.created_by ORDER BY v.id DESC LIMIT 20');
+        if (\App\Core\ProductEdition::current()==='owner' && class_exists(\App\Core\OwnerFrontpage::class) && ($_GET['mode']??'')!=='advanced') {
+            \App\Core\OwnerFrontpage::editor(compact('html','spec','status','active','versions','canPublish','revision','changed','base','editorMode'));
+            return;
+        }
         ConsoleView::render($guidedMode?'studio_guided':'studio',compact('html','spec','status','active','versions','canPublish','revision','changed','base','guidedSpec','legacyDraft','media','forms','galleries','bookingActive','previewHtml','editorMode','studioPages'),'Estudio de composición · Goldensite');
     }
 
@@ -137,6 +142,8 @@ final class StudioController
                 if ($guided) {
                     if (!is_string($_POST['revision']??null) || !preg_match('/^[a-f0-9]{64}$/D',$_POST['revision'])) throw new \InvalidArgumentException('Recarga el estudio antes de guardar el diseño.');
                     if ($draft!=='' && !CompositionStudio::snapshot(Settings::get('builder_draft_spec','{}'),$draft) && ($action==='autosave_guided'||($_POST['replace_draft']??'')!=='1')) throw new \InvalidArgumentException('Confirma que deseas sustituir el borrador avanzado mediante Guardar mi borrador. La portada publicada se conserva hasta que publiques.',409);
+                    $previous=CompositionStudio::snapshot(Settings::get('builder_draft_spec','{}'),$draft);
+                    if (($_POST['schema']??'')==='goldensite-owner-frontpage-1' && $draft!=='' && ($previous['schema']??'')!=='goldensite-owner-frontpage-1' && ($_POST['replace_draft']??'')!=='1') throw new \InvalidArgumentException('Confirma la sustitución del borrador. La portada publicada se conserva.',409);
                     $newSpec=CompositionStudio::guided($_POST,$action==='publish_guided');
                     if ($action==='publish_guided') {
                         $pagesResult=CompositionStudio::publishPages($newSpec);$pageEvents=$pagesResult['events'];
