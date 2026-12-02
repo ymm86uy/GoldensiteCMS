@@ -14,7 +14,7 @@ class HomeController
                     \App\Core\CompositionStudio::restrictedHeaders();
                 }
                 $composition=\App\Core\CompositionStudio::publishedSpec();
-                if ($composition && ($composition['site_mode']??'single')==='multipage') $custom=\App\Core\CompositionStudio::renderGuided($composition);
+                if ($composition && (($composition['site_mode']??'single')==='multipage'||($composition['schema']??'')==='goldensite-owner-frontpage-1')) $custom=\App\Core\CompositionStudio::renderGuided($composition);
                 echo \App\Core\FrontendRuntime::decorate(\App\Core\FrontendEngine::renderShortcodes(\App\Core\PaywallEngine::parse($custom)));
                 return;
             }

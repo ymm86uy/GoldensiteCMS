@@ -193,6 +193,10 @@ try {
         require __DIR__.'/studio-library.php';
         return;
     }
+    if (getenv('GOLDENSITE_TEST_CONTACT_THEME')==='1') {
+        require __DIR__.'/contact-theme.php';
+        return;
+    }
     if (getenv('GOLDENSITE_TEST_GUIDED_STUDIO')==='1') {
         require __DIR__.'/studio-guided.php';
         return;

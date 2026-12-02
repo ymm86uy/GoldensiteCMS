@@ -203,7 +203,7 @@ final class CompositionStudio
 
     public static function renderGuided(array $data,?array $studioPage=null,bool $preview=false): string
     {
-        if (($data['schema']??null)==='goldensite-owner-frontpage-1' && class_exists(OwnerFrontpage::class)) return OwnerFrontpage::render($data,$preview);
+        if (($data['schema']??null)==='goldensite-owner-frontpage-1' && class_exists(OwnerFrontpage::class)) return OwnerFrontpage::render($data,$preview,$studioPage);
         $e=ConsoleView::escape(...);$links=self::pageLinks($data,$preview);
         ob_start();require dirname(__DIR__,2).'/views/frontend/studio-site.php';return (string)ob_get_clean();
     }
@@ -211,9 +211,29 @@ final class CompositionStudio
     public static function pageDocument(array $page): ?string
     {
         $data=self::publishedSpec();
+        if (($data['schema']??'')==='goldensite-owner-frontpage-1' && class_exists(OwnerFrontpage::class))return OwnerFrontpage::render($data,false,$page);
         if (!$data || ($data['site_mode']??'single')!=='multipage') return null;
         foreach (self::managedPages() as $entry) if ((int)($entry['id']??0)===(int)$page['id']) return self::renderGuided($data,$page);
         return null;
+    }
+
+    /** Shared frame for first-party public pages; never publishes the draft. */
+    public static function publicDocument(string $title,string $content): ?string
+    {
+        $data=self::publishedSpec();
+        return $data?self::renderGuided($data,['title'=>$title,'content'=>$content]):null;
+    }
+
+    /** The caller holds the Studio row lock. Theme changes and Studio share history/publication. */
+    public static function publishDocument(string $html,array $spec,string $policy,bool $replaceDraft=true): void
+    {
+        $db=Database::getInstance();if(!$db->getConnection()->inTransaction())throw new \LogicException('La publicación requiere una transacción.');
+        $old=Settings::get('custom_ai_frontend');
+        if($old!==''&&$old!==$html)$db->execute('INSERT INTO goldensite_builder_versions (html_code,created_by,composition_json) VALUES (?,?,?)',[$old,Auth::id(),Settings::get('builder_published_spec','{}')]);
+        $json=json_encode($spec,JSON_THROW_ON_ERROR);
+        $values=['custom_ai_frontend'=>$html,'use_ai_frontend'=>'1','builder_content_policy'=>$policy,'builder_published_spec'=>$json];
+        if($replaceDraft)$values+=['builder_draft_html'=>$html,'builder_draft_spec'=>$json];
+        Settings::writeMany($values);
     }
 
     public static function restrictedHeaders(): void

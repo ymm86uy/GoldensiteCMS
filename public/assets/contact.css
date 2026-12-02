@@ -5,3 +5,17 @@
 .nx-nav-dropdown{position:relative}.nx-nav-dropdown summary{list-style:none;display:flex;align-items:center;gap:9px;cursor:pointer}.nx-nav-dropdown summary::-webkit-details-marker{display:none}.nx-nav-submenu{position:absolute;top:100%;right:0;min-width:230px;padding:14px;background:var(--card-bg,#161d23);border:1px solid var(--primary);border-radius:10px;display:grid;gap:13px;z-index:200}.nx-nav-submenu .nx-nav-submenu{position:static;margin-top:12px}.nav-links{flex-wrap:wrap}.nav-links a{overflow-wrap:anywhere}@media(max-width:700px){.nx-nav-submenu{left:0;right:auto;max-width:85vw}}
 
 .nx-contact-form select{width:100%;box-sizing:border-box;min-width:0;padding:13px 12px;background:#10151c;color:#eef2e9;border:1px solid #48515f;border-radius:8px;font:14px var(--nx-font,system-ui)}.nx-contact-form select:focus{outline:2px solid var(--primary);outline-offset:2px}
+/* Contact inherits the published native composition. */
+html[data-owner-palette]{--contact-page-bg:var(--paper);--contact-page-ink:var(--ink);--contact-page-muted:var(--muted);--contact-page-accent:var(--gold);--contact-page-panel:var(--owner-surface);--contact-page-line:var(--owner-border);--contact-page-accent-ink:var(--owner-accent-ink)}
+.gs-site{--contact-page-bg:var(--gs-bg);--contact-page-ink:var(--gs-ink);--contact-page-muted:var(--gs-ink);--contact-page-accent:var(--gs-accent);--contact-page-panel:var(--gs-bg);--contact-page-line:var(--gs-ink);--contact-page-accent-ink:var(--gs-accent-ink)}
+:is(html[data-owner-palette],.gs-site) .nx-contact{--contact-ink:var(--contact-page-ink);--contact-muted:var(--contact-page-muted);--contact-accent:var(--contact-page-accent);background:var(--contact-page-bg);color:var(--contact-ink);font-family:inherit}
+:is(html[data-owner-palette],.gs-site) .nx-contact :is(h2,label,.nx-contact-pill){color:var(--contact-ink)}
+:is(html[data-owner-palette],.gs-site) .nx-contact :is(.nx-contact-intro,.nx-contact-privacy,.nx-contact-form-panel,.nx-contact-bottom,.nx-contact-topic-icon,.nx-contact-pill){border-color:var(--contact-page-line)}
+:is(html[data-owner-palette],.gs-site) .nx-contact-form-panel{background:var(--contact-page-panel)}
+:is(html[data-owner-palette],.gs-site) .nx-contact-form :is(input:not([type=checkbox]),textarea,select){width:100%;min-width:0;background:var(--contact-page-bg);color:var(--contact-ink);border:1px solid var(--contact-page-line);border-radius:8px;padding:14px;font:inherit}
+:is(html[data-owner-palette],.gs-site) .nx-contact-form :is(input,textarea,select):focus-visible{outline:2px solid var(--contact-accent);outline-offset:3px}
+:is(html[data-owner-palette],.gs-site) .nx-contact-form :is(input,textarea)::placeholder{color:var(--contact-muted)}
+:is(html[data-owner-palette],.gs-site) .nx-contact-submit{background:var(--contact-accent);color:var(--contact-page-accent-ink)}
+:is(html[data-owner-palette],.gs-site) .nx-contact-consent input{accent-color:var(--contact-accent)}
+:is(html[data-owner-palette],.gs-site) .nx-contact-signal:before{background:var(--contact-page-panel);border-color:var(--contact-page-line)}
+.nx-contact-mark{display:block;width:126px;height:126px;object-fit:contain;position:relative;z-index:1}

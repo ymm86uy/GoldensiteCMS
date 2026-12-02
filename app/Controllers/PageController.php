@@ -48,7 +48,7 @@ class PageController
                 if ($studioDocument!==null) {
                     \App\Core\CompositionStudio::restrictedHeaders();
                     // The shared public typography follows the same published brand.
-                    \App\Core\PublicRuntime::$editorial=array_replace($page,\App\Core\CompositionStudio::publishedTypography()??[],['site_brand'=>\App\Core\CompositionStudio::publishedSpec()['name']]);
+                    \App\Core\PublicRuntime::$editorial=array_replace($page,\App\Core\CompositionStudio::publishedTypography()??[],['site_brand'=>\App\Core\CompositionStudio::publishedSpec()['name']??Settings::get('site_title','GoldenSiteCMS')]);
                     echo \App\Core\FrontendRuntime::decorate($studioDocument);
                     return;
                 }

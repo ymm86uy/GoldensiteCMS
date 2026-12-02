@@ -20,10 +20,24 @@ final class ThemeService
         if (isset($values['custom_css']) && (strlen($values['custom_css'])>24000 || preg_match('/[<>\x00]|expression\s*\(|javascript\s*:/i',$values['custom_css']))) unset($values['custom_css']);
         return array_merge($defaults,$values);
     }
-    public static function activate(string $id): void
+    public static function activate(string $id,string $mode='theme'): void
     {
         if (!ThemeCatalog::valid($id)) throw new \InvalidArgumentException('El estilo seleccionado no pertenece al catálogo de Goldensite.');
-        Settings::writeMany(['active_theme' => $id, 'use_ai_frontend' => '0']);
+        if(!in_array($mode,['theme','composition'],true))throw new \InvalidArgumentException('Selecciona cómo aplicar el tema.');
+        if($mode==='composition') {
+            if(!IdentityAccess::superuser())throw new \InvalidArgumentException('La publicación de la identidad requiere un administrador completo.');
+            $db=Database::getInstance();$pdo=$db->getConnection();$pdo->beginTransaction();
+            try {
+                $db->execute("INSERT IGNORE INTO settings (setting_key,setting_value) VALUES ('builder_draft_html',?)",[Settings::get('custom_ai_frontend')]);
+                $db->fetch("SELECT setting_value FROM settings WHERE setting_key='builder_draft_html' FOR UPDATE");Settings::reset();
+                $data=CompositionStudio::publishedSpec();
+                if(($data['schema']??'')!=='goldensite-owner-frontpage-1'||!class_exists(OwnerFrontpage::class))throw new \InvalidArgumentException('Esta portada no permite conservar su composición al aplicar el tema.');
+                $cleanDraft=Settings::get('builder_draft_html')===Settings::get('custom_ai_frontend');
+                $data=OwnerFrontpage::themed($data,$id);$html=CompositionStudio::generate($data);$data['html_sha256']=hash('sha256',$html);
+                CompositionStudio::publishDocument($html,$data,'restricted',$cleanDraft);
+                Settings::set('active_theme',$id);$pdo->commit();
+            }catch(\Throwable $error){$pdo->rollBack();Settings::reset();throw $error;}
+        } else Settings::writeMany(['active_theme' => $id, 'use_ai_frontend' => '0']);
         CacheStore::clear();
     }
     public static function save(array $input): void

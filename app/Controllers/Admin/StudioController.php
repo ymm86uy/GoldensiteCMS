@@ -156,11 +156,8 @@ final class StudioController
                 }
                 $specJson=json_encode($newSpec,JSON_THROW_ON_ERROR);
                 if (in_array($action,['publish_layout','publish_guided'],true)) {
-                    if ($published!=='' && $published!==$html) {
-                        $db->execute('INSERT INTO goldensite_builder_versions (html_code,created_by,composition_json) VALUES (?,?,?)',[$published,Auth::id(),Settings::get('builder_published_spec','{}')]);
-                    }
                     $policy = !$guided && ($_POST['trusted_scripts']??'')==='1'?'trusted':'restricted';
-                    Settings::writeMany(['custom_ai_frontend'=>$html,'use_ai_frontend'=>'1','builder_draft_html'=>$html,'builder_content_policy'=>$policy,'builder_draft_spec'=>$specJson,'builder_published_spec'=>$specJson]);
+                    CompositionStudio::publishDocument($html,$newSpec,$policy);
                     $notice = $guided && ($newSpec['site_mode']??'single')==='multipage'?'Sitio y páginas publicados.':'Portada publicada.';
                     if (($pagesResult['preserved']??0)>0) $notice.=' Se conservaron '.$pagesResult['preserved'].' páginas modificadas o retiradas desde Páginas.';
                 } else {
