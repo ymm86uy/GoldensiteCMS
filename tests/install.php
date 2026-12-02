@@ -131,7 +131,7 @@ try {
                 if (is_file($fixture.'/'.$missing)) unlink($fixture.'/'.$missing);
             }
             $legacy=$fixture.'/app/Controllers/Admin/GdprController.php';
-            file_put_contents($legacy,str_replace('<?php','<?php /* Previous deployment differs */',file_get_contents($legacy)));
+            file_put_contents($legacy,str_replace('<?php',"<?php\n/* Previous deployment differs from its declared version. */",file_get_contents($legacy)));
         }
         $hasSocial=$db->query("SHOW TABLES LIKE 'goldensite_social_echoes'")->fetchColumn();
         if ($hasSocial) {
@@ -170,13 +170,21 @@ try {
         else $db->prepare("UPDATE goldensite_module_offers SET tier=? WHERE module_id='release-backup'")->execute([$previousTier]);
         installRequest('/logout',['csrf_token'=>$token]);
     }
-    if (getenv('GOLDENSITE_TEST_CORE_UPDATES')==='1') {
-        require __DIR__.'/core-updates.php';
+    if (getenv('GOLDENSITE_TEST_PUBLIC_PAGES')==='1') {
+        require __DIR__.'/public-pages.php';
         return;
     }
-    if (getenv('GOLDENSITE_TEST_STUDIO_PAGES')==='1') {
-        require __DIR__.'/studio-guided.php';
-        require __DIR__.'/studio-pages.php';
+    if (getenv('GOLDENSITE_TEST_CONTACT_THEME')==='1') {
+        require __DIR__.'/contact-theme.php';
+        return;
+    }
+    if (getenv('GOLDENSITE_TEST_OWNER_THEME')==='1') {
+        require __DIR__.'/owner-theme-inheritance.php';
+        return;
+    }
+    if (getenv('GOLDENSITE_TEST_OWNER_FRONTPAGE')==='1') {
+        require __DIR__.'/owner-frontpage.php';
+        echo "OK: $checks comprobaciones de instalación y portada Owner.\n";
         return;
     }
     if (getenv('GOLDENSITE_TEST_STUDIO_AUTOSAVE')==='1') {
@@ -193,8 +201,13 @@ try {
         require __DIR__.'/studio-library.php';
         return;
     }
-    if (getenv('GOLDENSITE_TEST_CONTACT_THEME')==='1') {
-        require __DIR__.'/contact-theme.php';
+    if (getenv('GOLDENSITE_TEST_STUDIO_PAGES')==='1') {
+        require __DIR__.'/studio-guided.php';
+        require __DIR__.'/studio-pages.php';
+        return;
+    }
+    if (getenv('GOLDENSITE_TEST_CORE_UPDATES')==='1') {
+        require __DIR__.'/core-updates.php';
         return;
     }
     if (getenv('GOLDENSITE_TEST_GUIDED_STUDIO')==='1') {
@@ -364,15 +377,15 @@ PHP);
     }
     checkInstall(!$moduleFailures, 'Errores al abrir módulos: ' . implode(', ', $moduleFailures) . '. Registro: ' . $log);
     $csrf = installCsrf(installRequest('/admin/pages'));
-    $studioForm = installRequest('/admin/ai-builder');
+    $studioForm = installRequest('/admin/ai-builder?mode=advanced');
     preg_match('/name="revision" value="([a-f0-9]{64})"/',$studioForm['body'],$studioRevision);
     checkInstall(isset($studioRevision[1]),'El estudio no presenta control de versión del borrador.');
     $studioGenerated = ['csrf_token'=>$csrf,'action'=>'generate','revision'=>$studioRevision[1],'name'=>'Goldensite Fixture',
         'headline'=>'Portada con varias líneas','description'=>"Primera línea\nSegunda línea",'cta'=>'Contacto','url'=>'/contacto',
         'template'=>'theme','benefits'=>"Claridad\nEficiencia"];
-    checkInstall(installRequest('/admin/ai-builder',$studioGenerated)['status']===302,'El estudio no genera un borrador con texto multilínea.');
-    checkInstall(installRequest('/admin/ai-builder',$studioGenerated)['status']===422,'Una revisión obsoleta sobrescribe el borrador.');
-    $studioPreview = installRequest('/admin/ai-builder')['body'];
+    checkInstall(installRequest('/admin/ai-builder?mode=advanced',$studioGenerated)['status']===302,'El estudio no genera un borrador con texto multilínea.');
+    checkInstall(installRequest('/admin/ai-builder?mode=advanced',$studioGenerated)['status']===422,'Una revisión obsoleta sobrescribe el borrador.');
+    $studioPreview = installRequest('/admin/ai-builder?mode=advanced')['body'];
     checkInstall(str_contains(html_entity_decode($studioPreview,ENT_QUOTES,'UTF-8'),'Segunda línea'),'El borrador no conserva la descripción multilínea.');
     checkInstall(preg_match('/<iframe\b[^>]*\bsandbox\b/i',$studioPreview)===1 && !str_contains(html_entity_decode(installRequest('/')['body'],ENT_QUOTES,'UTF-8'),'Portada con varias líneas'),'La vista previa no está aislada o el borrador aparece en producción.');
     $pageSlug = 'installed-page-test';

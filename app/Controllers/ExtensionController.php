@@ -6,6 +6,17 @@ use App\Core\{Auth,ConsoleView,ExtensionPackages,FrontendEngine,ProductEdition};
 
 final class ExtensionController
 {
+    public function modules(): void
+    {
+        if (ProductEdition::current()!=='owner') { \App\Core\ErrorPage::notFound(); return; }
+        $modules=\App\Core\ModuleCatalog::all();
+        $prices=\App\Core\ModuleCatalog::prices();
+        $e=ConsoleView::escape(...);
+        header('Cache-Control: private, no-store');
+        ob_start();
+        require dirname(__DIR__,2).'/views/frontend/module_catalog.php';
+        \App\Core\View::publicPage('Módulos y precios · GoldenSiteCMS',(string)ob_get_clean());
+    }
     public function catalog(): void
     {
         if (ProductEdition::current()!=='owner') { http_response_code(404); return; }
@@ -26,7 +37,7 @@ final class ExtensionController
         ob_start();
         require dirname(__DIR__,2).'/views/frontend/extension_catalog.php';
         $content=ob_get_clean();
-        require dirname(__DIR__,2).'/views/layouts/main.php';
+        \App\Core\View::publicPage($siteTitle,$content);
     }
 
     public function feed(): void

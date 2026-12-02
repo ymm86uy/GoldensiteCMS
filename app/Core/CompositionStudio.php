@@ -211,17 +211,22 @@ final class CompositionStudio
     public static function pageDocument(array $page): ?string
     {
         $data=self::publishedSpec();
-        if (($data['schema']??'')==='goldensite-owner-frontpage-1' && class_exists(OwnerFrontpage::class))return OwnerFrontpage::render($data,false,$page);
-        if (!$data || ($data['site_mode']??'single')!=='multipage') return null;
-        foreach (self::managedPages() as $entry) if ((int)($entry['id']??0)===(int)$page['id']) return self::renderGuided($data,$page);
-        return null;
+        return $data ? self::renderGuided($data,$page) : null;
+    }
+
+    public static function publishedSection(string $section): string
+    {
+        $data=self::publishedSpec();
+        if (!$data) return '';
+        if (($data['schema']??'')==='goldensite-owner-frontpage-1' && class_exists(OwnerFrontpage::class)) return OwnerFrontpage::sectionContent($data,$section);
+        return in_array($section,$data['sections']??[],true) ? self::sectionContent($data,$section) : '';
     }
 
     /** Shared frame for first-party public pages; never publishes the draft. */
     public static function publicDocument(string $title,string $content): ?string
     {
         $data=self::publishedSpec();
-        return $data?self::renderGuided($data,['title'=>$title,'content'=>$content]):null;
+        return $data?self::renderGuided($data,['title'=>$title,'content'=>$content,'hide_heading'=>true]):null;
     }
 
     /** The caller holds the Studio row lock. Theme changes and Studio share history/publication. */

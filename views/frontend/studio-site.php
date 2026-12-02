@@ -16,7 +16,7 @@ $type=\App\Core\Typography::style(false,['typography_json'=>json_encode(['font'=
 <nav aria-label="Navegación del sitio"><?php if ($studioPage || ($data['site_mode']??'single')==='multipage'): ?><a href="/">Inicio</a><?php endif ?><?php foreach ($links as $section=>$url): ?><a href="<?= $e($url) ?>"><?= $e(\App\Core\CompositionStudio::SECTIONS[$section]['label']) ?></a><?php endforeach ?><a class="gs-nav-cta" href="<?= $e($data['url']) ?>">Hablemos <span aria-hidden="true">↗</span></a></nav></header>
 <main>
 <?php if ($studioPage): ?>
-<header class="gs-wrap gs-page-title"><p class="gs-eyebrow"><?= $e($data['name']) ?></p><h1><?= $e($studioPage['title']) ?></h1></header>
+<?php if (empty($studioPage['hide_heading'])): ?><header class="gs-wrap gs-page-title"><p class="gs-eyebrow"><?= $e($data['name']) ?></p><h1><?= $e($studioPage['title']) ?></h1></header><?php endif ?>
 <div class="gs-page-content"><?= $studioPage['content'] ?></div>
 <?php else: ?>
 <section class="gs-hero gs-wrap"><div class="gs-hero-copy"><p class="gs-eyebrow"><span></span><?= $e($data['eyebrow']) ?></p><h1><?= $e($data['headline']) ?></h1><p class="gs-lead"><?= nl2br($e($data['description'])) ?></p><a class="gs-button" href="<?= $e($data['url']) ?>"><?= $e($data['cta']) ?><span aria-hidden="true">↗</span></a></div>

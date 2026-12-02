@@ -33,37 +33,19 @@ class FaqController
             ]
         ];
 
+        $published=\App\Core\CompositionStudio::publishedSection('faq');
+        $e=\App\Core\ConsoleView::escape(...);
         ob_start();
         ?>
-        <div class="max-w-4xl mx-auto px-6 py-12 space-y-8">
-            <div class="border-b border-slate-800/80 pb-6 text-center space-y-2">
-                <span class="text-xs font-mono text-sky-400 uppercase tracking-wider">Centro de Ayuda</span>
-                <h1 class="text-3xl font-black text-white tracking-tight">Preguntas Frecuentes (FAQ)</h1>
-                <p class="text-slate-400 text-sm">Respuestas rápidas sobre licencias, pagos y gestión de cuentas.</p>
-            </div>
-
-            <div class="space-y-4">
-                <?php foreach ($faqs as $item): ?>
-                    <details class="glass-panel p-5 rounded-2xl border border-slate-800 group cursor-pointer transition-all">
-                        <summary class="text-white font-bold text-sm flex justify-between items-center list-none select-none group-hover:text-sky-400">
-                            <span>❓ <?= htmlspecialchars($item['q']) ?></span>
-                            <span class="text-sky-400 font-mono text-lg transition-transform group-open:rotate-45">+</span>
-                        </summary>
-                        <p class="text-slate-400 text-xs leading-relaxed mt-3 pt-3 border-t border-slate-800/80">
-                            <?= $item['a'] ?>
-                        </p>
-                    </details>
-                <?php endforeach; ?>
-            </div>
-        </div>
+        <link rel="stylesheet" href="/assets/public-pages.css?v=<?= $e(\App\Core\ReleaseUpdate::version()) ?>">
+        <section class="gs-public" aria-labelledby="faq-title">
+            <p class="gs-eyebrow">CENTRO DE AYUDA</p><h1 id="faq-title">Preguntas frecuentes</h1>
+            <?php if ($published!==''): ?><?= $published ?><?php else: ?>
+            <p>Respuestas sobre licencias, pagos y gestión de cuentas.</p>
+            <div class="gs-faq-list"><?php foreach ($faqs as $item): ?><details><summary><?= $e($item['q']) ?></summary><p><?= $item['a'] ?></p></details><?php endforeach ?></div>
+            <?php endif ?>
+        </section>
         <?php
-        $content = ob_get_clean();
-
-        $themeLayoutPath = __DIR__ . "/../../views/themes/{$activeTheme}/layout.php";
-        if (file_exists($themeLayoutPath)) {
-            require_once $themeLayoutPath;
-        } else {
-            require_once __DIR__ . '/../../views/layouts/main.php';
-        }
+        \App\Core\View::publicPage($siteTitle,(string)ob_get_clean());
     }
 }

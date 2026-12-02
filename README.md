@@ -1,6 +1,6 @@
 # GoldenSiteCMS Comercial
 
-Código de GoldenSiteCMS Comercial 1.0.49, con las mejoras acumuladas de esta edición.
+Código de GoldenSiteCMS Comercial 1.0.50, con las mejoras acumuladas de esta edición.
 
 ## Requisitos
 
@@ -45,3 +45,7 @@ GoldenSite Órbita añade una paleta nativa en naranja y ciruela al catálogo de
 ## Correcciones 1.0.49
 
 Contacto hereda la cabecera, la tipografía y la identidad de la composición nativa publicada. Conserva su formulario, consentimiento, CSRF y referencia de consulta. El flujo de publicación e historial del Estudio continúa compartido.
+
+## Mejoras 1.0.50
+
+FAQ, blog, páginas y errores 404 reutilizan el marco publicado del Estudio nativo o el tema tradicional activo. Los enlaces de accesibilidad conservan el destino del contenido. La búsqueda de módulos comparte una sola implementación con el panel. El catálogo público comercial y la portada promocional siguen siendo exclusivos de Owner.

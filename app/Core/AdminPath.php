@@ -6,7 +6,7 @@ final class AdminPath
 
     public static function valid(string $slug): bool
     {
-        return preg_match('/^[a-z][a-z0-9_-]{2,30}$/D', $slug) === 1 && !in_array($slug, self::RESERVED, true);
+        return preg_match('/^[a-z][a-z0-9_-]{2,30}$/D', $slug) === 1 && !in_array($slug, [...self::RESERVED,'modulos','extension-catalog'], true);
     }
 
     public static function fromLabel(string $label): string

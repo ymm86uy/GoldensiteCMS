@@ -72,6 +72,8 @@ $router->post('/admin/menus', [\App\Controllers\Admin\NavigationController::clas
 $router->get('/admin/plugins', [PluginController::class, 'index']);
 $router->post('/admin/plugins', [PluginController::class, 'index']);
 $router->get('/extension-catalog',[\App\Controllers\ExtensionController::class,'catalog']);
+$router->get('/modulos',[\App\Controllers\ExtensionController::class,'modules']);
+$router->get('/modulos/',[\App\Controllers\ExtensionController::class,'modules']);
 $router->get('/extension-catalog/',[\App\Controllers\ExtensionController::class,'catalog']);
 $router->get('/extension-catalog/index.json',[\App\Controllers\ExtensionController::class,'feed']);
 $router->get('/extension-catalog/package/{hash}',[\App\Controllers\ExtensionController::class,'package']);

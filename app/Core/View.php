@@ -31,6 +31,11 @@ class View {
         require $viewFile;
         $content = ob_get_clean();
 
+        if ($layout === 'main' && str_starts_with($view, 'blog/')) {
+            self::publicPage((string)($data['title'] ?? 'Blog'), $content);
+            return;
+        }
+
         // Si existe un layout, renderiza envolviendo el $content
         if ($layoutFile && file_exists($layoutFile)) {
             require $layoutFile;
@@ -44,5 +49,20 @@ class View {
      */
     public static function e(mixed $value): string {
         return htmlspecialchars((string) ($value ?? ''), ENT_QUOTES, 'UTF-8');
+    }
+
+    /** Reuse the published frame, or the active traditional theme. Never render drafts. */
+    public static function publicPage(string $siteTitle, string $content): void
+    {
+        $document = CompositionStudio::publicDocument($siteTitle, $content);
+        if ($document !== null) {
+            CompositionStudio::restrictedHeaders();
+            echo FrontendRuntime::decorate($document);
+            return;
+        }
+        $siteSettings = FrontendEngine::getSettings();
+        $activeTheme = ThemeService::active();
+        $layout = dirname(__DIR__, 2).'/views/themes/'.$activeTheme.'/layout.php';
+        require is_file($layout) ? $layout : dirname(__DIR__, 2).'/views/layouts/main.php';
     }
 }

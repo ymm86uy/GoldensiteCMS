@@ -8,6 +8,7 @@ final class Navigation
         if (!empty($item['page_id'])) { $page=$db->fetch('SELECT slug,status,is_published FROM goldensite_pages WHERE id=?',[(int)$item['page_id']]); return ['ok'=>$page&&$page['status']==='published'&&(int)$page['is_published']===1,'label'=>$page?'Página vinculada':'Página eliminada','url'=>$page?'/page/'.$page['slug']:$url]; }
         if (str_starts_with($url,'https://')) return ['ok'=>true,'label'=>'Enlace externo HTTPS','url'=>$url];
         $path=rawurldecode(parse_url($url,PHP_URL_PATH)?:'/');
+        if (in_array(rtrim($path,'/'),['/modulos','/extension-catalog','/updates/commercial'],true)) return ['ok'=>ProductEdition::current()==='owner','label'=>'Catálogo oficial','url'=>$url];
         if (in_array($path,['/','/blog','/contacto','/faq','/login','/register','/registro','/mi-cuenta','/account/security'],true)) return ['ok'=>true,'label'=>'Página del sistema','url'=>$url];
         if (in_array($path,['/tienda','/cart','/checkout'],true)) return ['ok'=>FrontendEngine::isModuleActive('commerce-sales'),'label'=>'Tienda','url'=>$url];
         if ($path==='/reservas') return ['ok'=>FrontendEngine::isModuleActive('booking'),'label'=>'Reservas','url'=>$url];
