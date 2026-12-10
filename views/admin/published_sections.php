@@ -1,0 +1,5 @@
+<?php if(!empty($publishedSections)): ?>
+<details class="nx-panel" style="margin-bottom:1rem"><summary class="nx-panel-head"><h2>Secciones publicadas desde el Estudio · <?= count($publishedSections) ?></h2></summary><div class="nx-panel-body"><a class="nx-btn small" href="<?= $e(\App\Core\AdminPath::url('/admin/ai-builder')) ?>">Abrir Estudio</a><p class="nx-note">Estas secciones pertenecen a la portada. Se muestran desde la composición publicada, sin crear páginas ni copias de contenido. Las páginas independientes continúan en la lista habitual.</p>
+<?php foreach($publishedSections as $section): ?><article class="nx-tree-row"><strong><?= $e($section['title']) ?></strong><span class="nx-small"><?= $e($section['origin']) ?></span><div class="nx-actions"><a class="nx-btn small" href="<?= $e($section['editor']) ?>">Editar en su origen</a><a class="nx-btn small" href="<?= $e($section['url']) ?>" target="_blank" rel="noopener">Ver en el sitio</a></div></article><?php endforeach ?>
+</div></details>
+<?php endif; ?>

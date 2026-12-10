@@ -5,6 +5,15 @@ final class SiteDoctorController {
  public function index(): void {
   Auth::requireAdmin(); header('Cache-Control: no-store, private'); $db=Database::getInstance(); $notice=null;
   if ($_SERVER['REQUEST_METHOD']==='POST') { \App\Core\RequestGuard::post(); try {
+   if (($_POST['action']??'')==='record_recovery_drill') {
+    if (!\App\Core\IdentityAccess::superuser()) { http_response_code(403);return; }
+    if (!\App\Core\RateLimiter::consume('recovery-record:'.Auth::id(),3,300)) throw new \InvalidArgumentException('Espera antes de registrar otro ensayo.');
+    ConsoleView::password();$json=ConsoleView::field($_POST,'recovery_report',4096);
+    $report=json_decode($json,true,8);
+    if (!is_array($report)||json_last_error()!==JSON_ERROR_NONE) throw new \InvalidArgumentException('Pega el informe JSON completo generado por el ensayo.');
+    \App\Core\RecoveryReport::record($report);ConsoleView::audit('recovery_drill_recorded',$report['backup']);
+    header('Location: '.\App\Core\AdminPath::url('/admin/site-health#recuperacion'),true,303);return;
+   }
    if (!\App\Core\RateLimiter::consume('module-job-action:'.Auth::id(),10,300)) throw new \InvalidArgumentException('Espera antes de repetir la operación.'); ConsoleView::password(); $id=ConsoleView::field($_POST,'job_id',32); $action=ConsoleView::field($_POST,'job_action',20);
    $job=$db->fetch('SELECT state,attempts FROM goldensite_module_jobs WHERE id=?',[$id]);
    if (!$job) throw new \InvalidArgumentException('Tarea inexistente.');
@@ -31,11 +40,12 @@ final class SiteDoctorController {
   $mailConnection=\App\Core\MailHealth::status('connection'); $mailDelivery=\App\Core\MailHealth::status('delivery');
   $workerSeen=(int)Settings::get('module_worker_seen');
   $queueHealth=\App\Core\ModuleJobs::health($jobs,$workerSeen);
-  if (($_GET['export']??'')==='json') { header('Content-Type: application/json; charset=utf-8'); header('Content-Disposition: attachment; filename="goldensite-diagnostics.json"'); echo json_encode(['generated_at'=>gmdate('c'),'php'=>PHP_VERSION,'checks'=>$checks,'modules'=>$modules,'jobs'=>$jobs,'last_backup'=>$backup,'last_recovery_drill'=>$recovery,'hosting'=>$hosting,'mail'=>['connection'=>$mailConnection,'delivery'=>$mailDelivery],'queue_health'=>$queueHealth],JSON_UNESCAPED_UNICODE|JSON_PRETTY_PRINT|JSON_THROW_ON_ERROR); return; }
+  $workers=\App\Core\WorkerStatus::report();
+  if (($_GET['export']??'')==='json') { header('Content-Type: application/json; charset=utf-8'); header('Content-Disposition: attachment; filename="goldensite-diagnostics.json"'); echo json_encode(['generated_at'=>gmdate('c'),'php'=>PHP_VERSION,'checks'=>$checks,'modules'=>$modules,'jobs'=>$jobs,'last_backup'=>$backup,'last_recovery_drill'=>$recovery,'hosting'=>$hosting,'mail'=>['connection'=>$mailConnection,'delivery'=>$mailDelivery],'queue_health'=>$queueHealth,'workers'=>$workers],JSON_UNESCAPED_UNICODE|JSON_PRETTY_PRINT|JSON_THROW_ON_ERROR); return; }
   $smtpConfigured=Settings::get('smtp_host')!=='' && filter_var(Settings::get('admin_email'),FILTER_VALIDATE_EMAIL)
       && (Settings::get('smtp_user')==='' || Settings::get('smtp_pass')!=='');
   $workerSeen=(int)Settings::get('module_worker_seen');
-  ConsoleView::render('module_health',['mailConnection'=>$mailConnection,'mailDelivery'=>$mailDelivery,'queueHealth'=>$queueHealth,'hosting'=>$hosting,'checks'=>$checks,'modules'=>$modules,'jobs'=>$jobs,'notice'=>$notice,'smtpConfigured'=>$smtpConfigured,'workerSeen'=>$workerSeen,'backup'=>$backup,'recovery'=>$recovery,'recentJobs'=>$db->fetchAll('SELECT id,module_id,kind,state,attempts FROM goldensite_module_jobs ORDER BY created_at DESC,id DESC LIMIT 30')],'Goldensite Site Health & Doctor');
+  ConsoleView::render('module_health',['workers'=>$workers,'mailConnection'=>$mailConnection,'mailDelivery'=>$mailDelivery,'queueHealth'=>$queueHealth,'hosting'=>$hosting,'checks'=>$checks,'modules'=>$modules,'jobs'=>$jobs,'notice'=>$notice,'smtpConfigured'=>$smtpConfigured,'workerSeen'=>$workerSeen,'backup'=>$backup,'recovery'=>$recovery,'recentJobs'=>$db->fetchAll('SELECT id,module_id,kind,state,attempts FROM goldensite_module_jobs ORDER BY created_at DESC,id DESC LIMIT 30')],'Goldensite Site Health & Doctor');
  }
 }
 

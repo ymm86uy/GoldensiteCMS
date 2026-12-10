@@ -28,7 +28,7 @@ final class StudioController
                         $previewSpec=CompositionStudio::guided($_POST);$section=$_POST['preview_page']??'home';
                         if (!is_string($section)||!in_array($section,array_merge(['home'],$previewSpec['sections']),true)) throw new \InvalidArgumentException('Selecciona una página activa para la vista previa.');
                         $previewPage=$section==='home'?null:['title'=>$previewSpec[$section.'_title'],'content'=>CompositionStudio::sectionContent($previewSpec,$section,true)];
-                        $response=['html'=>CompositionStudio::renderGuided($previewSpec,$previewPage,true)];
+                        $response=['html'=>\App\Core\Navigation::decorateComposition(CompositionStudio::renderGuided($previewSpec,$previewPage,true))];
                     }
                     elseif ($action==='autosave_guided') {
                         $notice=$this->save($db,$action,$canPublish);
@@ -46,7 +46,7 @@ final class StudioController
                 $failedHtml = is_string($_POST['html_code']??null)?substr($_POST['html_code'],0,1048576):null;
                 $_SESSION['studio_notice'] = $this->save($db,$action,$canPublish);
                 $mode=$_POST['editor_mode']??'';
-                header('Location: '.$base.(in_array($mode,['advanced','owner'],true)?'?mode='.$mode:''),true,302);
+                header('Location: '.$base.(in_array($mode,['advanced','owner','blocks'],true)?'?mode='.$mode:''),true,302);
                 return;
             } catch (\InvalidArgumentException $error) {
                 http_response_code(422);
@@ -66,9 +66,11 @@ final class StudioController
         ];
         $active = Settings::get('use_ai_frontend')==='1';
         $changed = $draft!==$published;
-        $guidedMode=\App\Core\ProductEdition::current()==='commercial' && ($_GET['mode']??'')!=='advanced';
+        $blocksMode=($_GET['mode']??'')==='blocks';
+        $guidedMode=$blocksMode || (\App\Core\ProductEdition::current()==='commercial' && ($_GET['mode']??'')!=='advanced');
         $bound=CompositionStudio::snapshot(Settings::get('builder_draft_spec','{}'),$draft);
-        $guidedSpec=array_merge(CompositionStudio::defaults(),$bound?:[]);
+        $guidedSpec=array_merge(CompositionStudio::defaults(),($bound['schema']??'')===CompositionStudio::SCHEMA?$bound:[]);
+        if($blocksMode && ($bound['schema']??'')!==CompositionStudio::SCHEMA){$guidedSpec['follow_theme']='1';$guidedSpec['sections']=[];}
         $validPreviewSpec=$guidedSpec;
         if ($failedSpec!==null) foreach (CompositionStudio::defaults() as $key=>$default) {
             if (is_string($failedSpec[$key]??null)) $guidedSpec[$key]=mb_substr($failedSpec[$key],0,1800);
@@ -79,24 +81,25 @@ final class StudioController
             $failedItems=is_array($failedSpec[$key]??null)?$failedSpec[$key]:[];
             for ($i=0;$i<$collection['limit'];$i++) { $item=is_array($failedItems[$i]??null)?$failedItems[$i]:[];foreach ($collection['fields'] as $field=>[$label,$max,$kind]) if (is_string($item[$field]??null)) $guidedSpec[$key][$i][$field]=mb_substr($item[$field],0,$max); }
         }
-        $legacyDraft=$draft!=='' && !$bound;
+        if($failedSpec!==null && is_array($failedSpec['block_rows']??null)){try{$guidedSpec['block_rows']=\App\Core\StudioBlocks::validate($failedSpec['block_rows']);}catch(\InvalidArgumentException){}}
+        $legacyDraft=$draft!=='' && (!$bound || ($blocksMode && ($bound['schema']??'')!==CompositionStudio::SCHEMA));
         $media=$guidedMode?array_slice(array_values(array_filter(\App\Core\AssetLibrary::items(),static fn($asset)=>$asset['image']&&$asset['bytes']<=5242880)),0,80):[];
         $forms=$guidedMode&&\App\Core\FrontendEngine::isModuleActive('form-builder')?$db->fetchAll('SELECT id,name FROM goldensite_forms WHERE is_active=1 ORDER BY id DESC LIMIT 100'):[];
         $galleries=$guidedMode&&\App\Core\FrontendEngine::isModuleActive('gallery')?$db->fetchAll("SELECT id,title FROM goldensite_galleries WHERE layout_type='carousel' ORDER BY id DESC LIMIT 100"):[];
         $bookingActive=\App\Core\FrontendEngine::isModuleActive('booking');
-        $previewHtml=$draft!==''?$draft:CompositionStudio::generate($validPreviewSpec,true);
+        $previewHtml=($draft!==''&&!$legacyDraft)?$draft:CompositionStudio::generate($validPreviewSpec,true);
         $studioPages=[];
         foreach (CompositionStudio::managedPages() as $section=>$entry) {
             $row=$db->fetch('SELECT * FROM goldensite_pages WHERE id=?',[(int)($entry['id']??0)]);
             if ($row) $studioPages[]=$row+['edited'=>!hash_equals((string)($entry['revision']??''),\App\Core\EditorialHistory::fingerprint($row))];
         }
-        $editorMode=$guidedMode?'guided':'advanced';
+        $editorMode=$blocksMode?'blocks':($guidedMode?'guided':'advanced');
         $versions = $db->fetchAll('SELECT v.id,v.created_at,u.username FROM goldensite_builder_versions v LEFT JOIN users u ON u.id=v.created_by ORDER BY v.id DESC LIMIT 20');
-        if (\App\Core\ProductEdition::current()==='owner' && class_exists(\App\Core\OwnerFrontpage::class) && ($_GET['mode']??'')!=='advanced') {
+        if (\App\Core\ProductEdition::current()==='owner' && class_exists(\App\Core\OwnerFrontpage::class) && !in_array($_GET['mode']??'',['advanced','blocks'],true)) {
             \App\Core\OwnerFrontpage::editor(compact('html','spec','status','active','versions','canPublish','revision','changed','base','editorMode'));
             return;
         }
-        ConsoleView::render($guidedMode?'studio_guided':'studio',compact('html','spec','status','active','versions','canPublish','revision','changed','base','guidedSpec','legacyDraft','media','forms','galleries','bookingActive','previewHtml','editorMode','studioPages'),'Estudio de composición · Goldensite');
+        ConsoleView::render($guidedMode?'studio_guided':'studio',compact('html','spec','status','active','versions','canPublish','revision','changed','base','guidedSpec','legacyDraft','media','forms','galleries','bookingActive','previewHtml','editorMode','studioPages','blocksMode'),'Estudio de composición · Goldensite');
     }
 
     private function save(Database $db,string $action,bool $canPublish): string
@@ -143,6 +146,7 @@ final class StudioController
                     if (!is_string($_POST['revision']??null) || !preg_match('/^[a-f0-9]{64}$/D',$_POST['revision'])) throw new \InvalidArgumentException('Recarga el estudio antes de guardar el diseño.');
                     if ($draft!=='' && !CompositionStudio::snapshot(Settings::get('builder_draft_spec','{}'),$draft) && ($action==='autosave_guided'||($_POST['replace_draft']??'')!=='1')) throw new \InvalidArgumentException('Confirma que deseas sustituir el borrador avanzado mediante Guardar mi borrador. La portada publicada se conserva hasta que publiques.',409);
                     $previous=CompositionStudio::snapshot(Settings::get('builder_draft_spec','{}'),$draft);
+                    if(($_POST['schema']??'')===CompositionStudio::SCHEMA && ($previous['schema']??'')==='goldensite-owner-frontpage-1' && ($action==='autosave_guided'||($_POST['replace_draft']??'')!=='1'))throw new \InvalidArgumentException('Confirma el cambio de editor al guardar manualmente. La portada publicada se conserva.',409);
                     if (($_POST['schema']??'')==='goldensite-owner-frontpage-1' && $draft!=='' && ($previous['schema']??'')!=='goldensite-owner-frontpage-1' && ($_POST['replace_draft']??'')!=='1') throw new \InvalidArgumentException('Confirma la sustitución del borrador. La portada publicada se conserva.',409);
                     $newSpec=CompositionStudio::guided($_POST,$action==='publish_guided');
                     if ($action==='publish_guided') {

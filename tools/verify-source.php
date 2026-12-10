@@ -5,7 +5,7 @@ if (PHP_SAPI !== 'cli') { http_response_code(404); exit(1); }
 require dirname(__DIR__).'/vendor/autoload.php';
 
 $root=dirname(__DIR__);
-$process=proc_open(['git','ls-files','-z'],[0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']],$pipes,$root,null,['bypass_shell'=>true]);
+$process=proc_open(['git','ls-files','--cached','--others','--exclude-standard','-z'],[0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']],$pipes,$root,null,['bypass_shell'=>true]);
 if (!is_resource($process)) throw new RuntimeException('No se pudo leer el inventario de Git.');
 fclose($pipes[0]);
 $output=stream_get_contents($pipes[1]);
@@ -26,8 +26,7 @@ foreach ($files as $path) {
     if (is_link($file) || !is_file($file)) { $failures[]='Archivo ausente o enlazado — '.$path; continue; }
     $contents=file_get_contents($file);
     if ($contents===false) { $failures[]='Archivo ilegible — '.$path; continue; }
-    if (preg_match('/-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----\\s+[A-Za-z0-9+\/=]{20,}/',$contents)
-        || preg_match('/\\b(?:ghp_|github_pat_)[A-Za-z0-9_]{30,}/',$contents)) {
+    if (\App\Core\ReleaseIntegrity::containsPrivateCredential($contents)) {
         $failures[]='Posible secreto en Git — '.$path;
     }
     if (preg_match('/\\.(?:php|phtml)$/iD',$path)) {

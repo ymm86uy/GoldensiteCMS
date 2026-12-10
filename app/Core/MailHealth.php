@@ -11,11 +11,19 @@ final class MailHealth
         return hash_hmac('sha256',json_encode($values,JSON_THROW_ON_ERROR),KeyStore::vault());
     }
 
-    public static function record(string $kind,bool $ok,string $reference=''): void
+    public static function recipient(mixed $value=null): string
+    {
+        if ($value===null || $value==='') $value=Settings::get('admin_email');
+        if (!is_string($value) || strlen($value)>254 || preg_match('/[\x00-\x20\x7f]/',$value) || !filter_var($value,FILTER_VALIDATE_EMAIL)) throw new \InvalidArgumentException('Introduce un destinatario de prueba válido.');
+        return $value;
+    }
+
+    public static function record(string $kind,bool $ok,string $reference='',?string $recipient=null): void
     {
         self::key($kind);
         if ($kind==='delivery' && !preg_match('/^[A-F0-9]{8}$/D',$reference)) throw new \InvalidArgumentException('Referencia de prueba inválida.');
-        Settings::set(self::key($kind),json_encode(['time'=>time(),'ok'=>$ok,'reference'=>$kind==='delivery'?$reference:'',
+        $destination=$recipient===null || strcasecmp($recipient,Settings::get('admin_email'))===0?'administrative':'custom';
+        Settings::set(self::key($kind),json_encode(['time'=>time(),'ok'=>$ok,'reference'=>$kind==='delivery'?$reference:'','destination'=>$kind==='delivery'?$destination:null,
             'confirmed_at'=>null,'configuration'=>self::fingerprint()],JSON_THROW_ON_ERROR));
     }
 
@@ -27,7 +35,7 @@ final class MailHealth
             || !is_string($data['reference']??null) || ($kind==='delivery' && !preg_match('/^[A-F0-9]{8}$/D',$data['reference']))) return null;
         $confirmed=$data['confirmed_at']??null;
         if ($confirmed!==null && (!is_int($confirmed) || $confirmed<$data['time'] || $confirmed>time())) return null;
-        return ['time'=>$data['time'],'ok'=>$data['ok'],'reference'=>$data['reference'],'confirmed_at'=>$confirmed,
+        return ['time'=>$data['time'],'ok'=>$data['ok'],'reference'=>$data['reference'],'confirmed_at'=>$confirmed,'destination'=>in_array($data['destination']??null,['administrative','custom'],true)?$data['destination']:($kind==='delivery'?'administrative':null),
             'current'=>hash_equals(self::fingerprint(),$data['configuration'])];
     }
 

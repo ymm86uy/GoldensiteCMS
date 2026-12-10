@@ -2,9 +2,7 @@
 if (PHP_SAPI!=='cli') { http_response_code(404); exit; }
 require dirname(__DIR__).'/app/bootstrap.php';
 use App\Core\{Database,DatabaseBackup,Settings};
-$lock=fopen(dirname(__DIR__).'/storage/maintenance.lock','c');
-if (!$lock || !flock($lock,LOCK_EX|LOCK_NB)) exit("Otro mantenimiento está en ejecución.\n");
-try {
+\App\Core\WorkerStatus::run('maintenance',static function(): ?int {
     $db=Database::getInstance()->getConnection(); $days=max(7,min(90,(int)Settings::get('waf_retention_days','30')));
     $db->exec('DELETE FROM goldensite_waf_logs WHERE created_at < DATE_SUB(NOW(), INTERVAL '.$days.' DAY)');
     $db->exec('DELETE FROM goldensite_waf_blacklist WHERE expires_at <= DATE_SUB(NOW(),INTERVAL 30 DAY)');
@@ -22,5 +20,6 @@ try {
         DatabaseBackup::write($path); Settings::writeMany(['backup_last_run'=>(string)time(),'backup_last_file'=>basename($path)]);
         echo "Respaldo SQL privado completado.\n";
     }
-    Settings::set('maintenance_worker_seen',(string)time()); echo "Mantenimiento completado.\n";
-} finally { flock($lock,LOCK_UN); fclose($lock); }
+    echo "Mantenimiento completado.\n";
+    return null;
+});

@@ -1,5 +1,45 @@
 # Crear un sitio con el Estudio de composición
 
+## Estudio por bloques en desarrollo local
+
+El enlace **Estudio por bloques** abre `/admin/ai-builder?mode=blocks` en ambas ediciones. Es otra forma de editar la misma composición guiada: conserva autenticación, CSRF, medios, historial, conflictos, autoguardado y publicación protegida. No instala otro constructor ni utiliza una base de datos paralela.
+
+Permite añadir hasta 12 filas, cada una con una a cuatro columnas. Las columnas admiten encabezado, texto, imagen local con descripción y botón interno/HTTPS. Se pueden duplicar, quitar y ordenar filas con botones utilizables mediante teclado. Reducir las columnas visibles conserva sus datos; aumentar su número los recupera. Las filas se añaden después de las secciones de la biblioteca y permanecen en la portada incluso cuando las secciones nativas se publican como páginas independientes.
+
+El catálogo inicial incluye entrada suave, entrada inferior/lateral, acercamiento y revelado ligado al desplazamiento cuando el navegador lo admite; también elevación, ampliación, resplandor e inclinación al pasar el mouse. El movimiento reducido desactiva animaciones y transformaciones. No se admite introducir scripts o CSS arbitrarios desde estos selectores.
+
+El encabezado puede distribuir marca y menú a los lados o centrarlos, y permanecer visible al desplazarse. La navegación puede usar los enlaces de la composición o la fuente existente de Navegación, con sus permisos y validación de destinos. Las imágenes usan el selector y cargador actuales, incluido el control global de cargas.
+
+**Seguir el tema** vincula fondo y acento al tema activo. Al aplicar otro tema desde Identidad visual conservando la composición, se vuelve a publicar la identidad mediante el mismo historial y transacción; los borradores pendientes se respetan. La tipografía sigue disponible en los controles de marca.
+
+Entrar desde una portada Owner diferente no reemplaza su borrador ni publica. La sustitución exige una confirmación explícita en el formulario y un guardado manual; el autoguardado permanece pausado hasta entonces. Las filas publicadas se reflejan en Páginas como partes de la portada, sin crear documentos duplicados.
+
+En el modo de bloques, la vista previa permite seleccionar una fila o columna para abrir su campo de edición en el panel. Los tiradores del encabezado de cada fila permiten cambiar su orden mediante arrastre, conservando también Subir/Bajar para teclado y dispositivos sin arrastre. **Recuperar última fila retirada** restaura su contenido y posición mientras continúas en la misma pestaña. Esta recuperación es temporal; no sustituye al guardado ni al historial.
+
+La selección utiliza un puente propio dentro del iframe, permitido mediante una huella criptográfica exacta. El iframe sigue sin permiso de mismo origen, formularios o navegación superior. Los scripts y atributos de evento del contenido se eliminan; sus mensajes se descartan salvo que procedan del iframe vigente, con el token de esa vista y un índice válido. El puente solo selecciona controles, no guarda ni publica. El editor anterior mantiene sus scripts bloqueados.
+
+También puedes escribir directamente en el título de cada fila, encabezados y párrafos de sus columnas. Al pulsar estos textos, el lienzo permite introducir texto plano y sincroniza los campos del mismo formulario. Los textos vacíos muestran una indicación de edición que no se publica. Los enlaces, imágenes y ajustes de diseño se administran desde los controles del panel.
+
+La vista no se sustituye mientras escribes, para conservar el cursor. Al salir del texto se solicita una vista nueva desde el renderizador habitual. El autoguardado mantiene su comportamiento de borrador y sus límites; si estás cambiando desde otro editor, permanece pausado hasta confirmar el cambio y guardar manualmente. Pegar contenido conserva solo texto plano, sin ejecutar HTML. Los títulos admiten hasta 180 caracteres y los párrafos hasta 1500, con la misma validación del servidor.
+
+El puente solo acepta cambios de texto en estos campos conocidos y mantiene los controles de ventana, token e índices. Reorganizar las filas invalida los mensajes de la vista anterior hasta que se genera otra. Ningún mensaje del lienzo publica contenido ni evita CSRF, permisos, revisión o contraseña de publicación.
+
+Cada columna del lienzo incorpora un tirador para trasladar su contenido completo a otra columna visible, dentro de la misma fila o entre filas. Si el destino tiene contenido, ambos se intercambian; si está vacío, el origen queda vacío. Se conservan encabezado, párrafo, imagen, descripción, botón y enlace. La distribución y los efectos pertenecen a la fila y no se trasladan con el contenido.
+
+Como alternativa al arrastre, usa **Seleccionar contenido para mover** en el panel y después **Intercambiar aquí** en el destino. Ambas acciones utilizan una única función sobre los controles del formulario existente. **Cancelar selección** o **Cancelar movimiento de contenido** termina la selección sin modificar los campos. No se admiten destinos ocultos, inexistentes ni arrastres externos.
+
+Durante el arrastre se conserva la vista previa. Sus mensajes requieren la ventana emisora, el origen opaco, el token vigente y los índices válidos de origen y destino. El intercambio no añade otro almacén, guardado ni historial. Los bloques anidados y una biblioteca de componentes vinculados quedan para fases posteriores. No se presenta como una implementación de todos los efectos existentes ni como una entrega publicada.
+
+## Controles de imagen Owner en desarrollo local
+
+El Estudio Owner conserva su editor, publicación e historial. En las imágenes del catálogo mostradas como elementos de imagen, el apartado **Proporción y encuadre de esta imagen** permite elegir la proporción de escritorio y móvil, el ajuste de recorte y un punto focal entre 0 y 100. La opción **Conservar** mantiene el diseño anterior. Los fondos y recursos de otras interacciones no reciben controles que no puedan aplicar.
+
+**Aplicar estos porcentajes** activa el punto focal; 50/50 centra explícitamente la imagen. **Mostrar completa** conserva toda la imagen dentro del marco y puede dejar espacio libre. **Rellenar y recortar** ocupa el marco y utiliza el punto focal para orientar el recorte.
+
+Revisa los dos tamaños con **Actualizar vista**. El marco Owner de escritorio usa 1280 px, tableta 768 y móvil 390; si no cabe en el panel, puede desplazarse horizontalmente. Guardar el borrador conserva estas preferencias dentro de la misma composición y no publica. Los diseños anteriores sin preferencias de encuadre siguen siendo válidos.
+
+Estos controles están en pruebas locales y no constituyen una versión publicada.
+
 La edición Comercial incorpora desde 1.0.40 un recorrido visual dentro del estudio existente, en `/admin/ai-builder`. No requiere instalar otro constructor. La edición Owner conserva su entrada avanzada habitual.
 
 ## Recorrido

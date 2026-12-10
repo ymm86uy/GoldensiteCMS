@@ -54,8 +54,8 @@ final class ModuleCapabilities
             $requirements=[];
             if ($module['id']==='newsletter'&&Settings::get('smtp_host')==='') $requirements[]='Configurar SMTP y verificar remitente y proveedor.';
             if ($module['id']==='webhooks'&&Settings::get('hooks_url')==='') $requirements[]='Guardar un endpoint HTTPS y seleccionar eventos.';
-            if (in_array($module['id'],['newsletter','automation-hub'],true)&&time()-(int)Settings::get('module_worker_seen','0')>300) $requirements[]='Programar o revisar el trabajador de módulos.';
-            if ($module['id']==='webhooks'&&time()-(int)Settings::get('webhook_worker_seen','0')>300) $requirements[]='Programar o revisar el trabajador de webhooks.';
+            if (in_array($module['id'],['newsletter','automation-hub'],true)&&time()-(int)Settings::get('module_worker_seen','0')>900) $requirements[]='Programar o revisar el trabajador de módulos.';
+            if ($module['id']==='webhooks'&&time()-(int)Settings::get('webhook_worker_seen','0')>900) $requirements[]='Programar o revisar el trabajador de webhooks.';
             if ($module['id']==='identity-access'&&Settings::get('oidc_enabled')!=='1') $requirements[]='OIDC opcional sin configurar; los roles locales siguen disponibles.';
             if ($module['id']==='dam'&&(!extension_loaded('gd')||!function_exists('imagewebp'))) $requirements[]='Instalar GD con soporte WebP.';
             if (in_array($module['id'],['marketplace','commerce-sales','dating'],true)) $requirements[]='Hay capacidades pendientes de integración; consulta el alcance actual.';

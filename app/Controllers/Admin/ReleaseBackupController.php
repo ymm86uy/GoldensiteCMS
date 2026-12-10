@@ -264,100 +264,23 @@ class ReleaseBackupController
     public function create(): void
     {
         Auth::requireAdmin();
-        LicenseMiddleware::enforce('release-backup', 'Goldensite Release & Backup PRO', '');
-        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') \App\Core\RequestGuard::csrf();
-        if (session_status() === PHP_SESSION_NONE) session_start();
-
-        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            if (!Csrf::validate($_POST['csrf_token'] ?? '')) {
-                $_SESSION['release_msg'] = 'Token CSRF inválido.';
-                header('Location: /admin/release-backup');
-                exit;
-            }
-
-            $tag = preg_replace('/[^a-zA-Z0-9_\-\.]/', '', trim($_POST['release_tag'] ?? 'v1.0.0'));
-            $rootPath = realpath(dirname(__DIR__, 3));
-            $backupDir = $rootPath . DIRECTORY_SEPARATOR . 'storage' . DIRECTORY_SEPARATOR . 'backups';
-
-            if (!file_exists($backupDir)) {
-                mkdir($backupDir, 0700, true);
-            }
-
-            $timestamp = date('Ymd_His') . '_' . bin2hex(random_bytes(4));
-            $zipFilename = "release_{$tag}_{$timestamp}.zip";
-            $zipPath = $backupDir . DIRECTORY_SEPARATOR . $zipFilename;
-
-            // 1. Exportar Dump SQL
-            $sqlContent = "-- Dump de Base de Datos - Release {$tag}\n-- Fecha: " . date('Y-m-d H:i:s') . "\n\n";
-            try {
-                $db = Database::getInstance()->getConnection();
-                $tables = $db->query("SHOW TABLES")->fetchAll(\PDO::FETCH_COLUMN);
-                foreach ($tables as $table) {
-                    $sqlContent .= "DROP TABLE IF EXISTS `{$table}`;\n";
-                    $createTable = $db->query("SHOW CREATE TABLE `{$table}`")->fetch();
-                    $sqlContent .= $createTable['Create Table'] . ";\n\n";
-
-                    $rows = $db->query("SELECT * FROM `{$table}`")->fetchAll(\PDO::FETCH_ASSOC);
-                    foreach ($rows as $row) {
-                        $cols = array_map(static fn ($value) => $value === null ? 'NULL' : $db->quote((string) $value), array_values($row));
-                        $sqlContent .= "INSERT INTO `{$table}` VALUES (" . implode(', ', $cols) . ");\n";
-                    }
-                    $sqlContent .= "\n\n";
-                }
-            } catch (\Throwable $e) {
-                error_log('Backup failed: ' . $e->getMessage());
-                $_SESSION['release_msg'] = 'No se pudo generar un respaldo completo de la base. No se creó un ZIP parcial.';
-                header('Location: /admin/backups'); return;
-            }
-
-            // 2. Empaquetar el ZIP completo incluyendo Vendor, Raíz y Estructura
-            if (extension_loaded('zip') && class_exists('ZipArchive')) {
-                $zip = new \ZipArchive();
-                if ($zip->open($zipPath, \ZipArchive::CREATE | \ZipArchive::EXCL) === true) {
-                    $zip->addFromString('database_dump.sql', $sqlContent);
-
-                    $foldersToBackup = ['app', 'views', 'routes', 'config', 'public', 'vendor', 'modules', 'storage/downloads', 'storage/forum', 'storage/social', 'storage/extension-packages'];
-                    foreach ($foldersToBackup as $f) {
-                        $dirToScan = $rootPath . DIRECTORY_SEPARATOR . $f;
-                        if (is_dir($dirToScan)) {
-                            $files = new \RecursiveIteratorIterator(
-                                new \RecursiveDirectoryIterator($dirToScan, \RecursiveDirectoryIterator::SKIP_DOTS),
-                                \RecursiveIteratorIterator::LEAVES_ONLY
-                            );
-                            foreach ($files as $file) {
-                                if (!$file->isDir() && !$file->isLink() && !preg_match('/(?:\.bak(?:\.php)?| - copia\.php)$/i', $file->getFilename())) {
-                                    $filePath = $file->getRealPath();
-                                    $relativePath = str_replace('\\', '/', substr($filePath, strlen($rootPath) + 1));
-                                    if ($relativePath !== 'config/env.php') $zip->addFile($filePath, $relativePath);
-                                }
-                            }
-                        }
-                    }
-
-                    $rootFiles = ['composer.json', 'composer.lock', '.env.example', 'index.php', 'release-edition.txt', 'release-version.txt'];
-                    foreach ($rootFiles as $rf) {
-                        $rPath = $rootPath . DIRECTORY_SEPARATOR . $rf;
-                        if (file_exists($rPath)) {
-                            $zip->addFile($rPath, $rf);
-                        }
-                    }
-
-                    if (!$zip->close()) throw new \RuntimeException('No se pudo finalizar el respaldo ZIP.');
-                    $_SESSION['release_msg'] = "🎉 Backup '{$zipFilename}' creado con éxito (incluye Vendor, SQL y archivos de configuración).";
-                } else {
-                    file_put_contents($backupDir . DIRECTORY_SEPARATOR . "release_{$tag}_{$timestamp}.sql", $sqlContent);
-                    $_SESSION['release_msg'] = "⚠️ No se pudo crear el archivo ZIP. Se generó únicamente el archivo SQL.";
-                }
-            } else {
-                file_put_contents($backupDir . DIRECTORY_SEPARATOR . "release_{$tag}_{$timestamp}.sql", $sqlContent);
-                $_SESSION['release_msg'] = "⚠️ La extensión 'zip' no está habilitada en php.ini.";
-            }
+        \App\Core\RequestGuard::post();
+        if (!IdentityAccess::superuser()) { http_response_code(403); return; }
+        LicenseMiddleware::enforce('release-backup','Goldensite Release & Backup PRO','');
+        try {
+            if (!\App\Core\RateLimiter::consume('snapshot-create:'.Auth::id(),3,600)) throw new \InvalidArgumentException('Espera antes de crear otro respaldo completo.');
+            $tag=\App\Core\ConsoleView::field($_POST,'release_tag',80);
+            $path=\App\Core\BackupSnapshot::create($tag);
+            $_SESSION['release_msg']='Respaldo completo creado: '.basename($path).'. Incluye SQL consistente y archivos; conserva por separado la configuración privada y sus claves.';
+            \App\Core\ConsoleView::audit('snapshot_created',basename($path));
+        } catch (\InvalidArgumentException $error) {
+            $_SESSION['release_error']=$error->getMessage();
+        } catch (\Throwable $error) {
+            error_log('Full backup failed ('.get_class($error).').');
+            $_SESSION['release_error']='No se pudo completar el respaldo. No se conservó un ZIP parcial. Revisa espacio, permisos y el registro del servidor.';
         }
-
-        header('Location: /admin/release-backup');
-        exit;
+        header('Location: '.\App\Core\AdminPath::url('/admin/backups'),true,303);
     }
-
     public function downloadSql(string $name): void
     {
         $this->download($name . '.sql');

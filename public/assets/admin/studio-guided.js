@@ -34,7 +34,9 @@
         }catch(error){autoToggle.checked=false;autoStatus.textContent=(error.message||'No se confirmó el guardado.')+' Tus cambios siguen en esta pestaña. El autoguardado quedó pausado.'}
         finally{saving=false;const button=pendingSubmit;pendingSubmit=null;if(succeeded&&button)form.requestSubmit(button);else if(succeeded)queueSave()}
     }
-    function changed(){dirty=true;generation++;message('Cambios sin guardar');clearTimeout(timer);timer=setTimeout(preview,850);queueSave()}
+    function changed(inline=false){dirty=true;generation++;message('Cambios sin guardar');clearTimeout(timer);if(!inline)timer=setTimeout(preview,850);queueSave()}
+    document.addEventListener('goldensite:studio-inline-change',()=>changed(true));
+    document.addEventListener('goldensite:studio-inline-finish',()=>{clearTimeout(timer);preview()});
     autoToggle?.addEventListener('change',()=>{clearTimeout(saveTimer);autoStatus.textContent=autoToggle.checked?'Autoguardado activo. La publicación es manual.':'Autoguardado pausado. Usa Guardar mi borrador.';queueSave()});
     pagePicker?.addEventListener('change',()=>{clearTimeout(timer);preview()});
     form.querySelectorAll('[name="sections[]"]').forEach(input=>input.addEventListener('change',()=>{if(!input.checked&&pagePicker?.value===input.value)pagePicker.value='home';if(pagePicker){const option=Array.from(pagePicker.options).find(option=>option.value===input.value);if(option)option.disabled=!input.checked}}));

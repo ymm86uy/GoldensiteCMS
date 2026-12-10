@@ -14,7 +14,7 @@ final class ThemeController
         }
         $themes = ThemeCatalog::all(); $activeTheme = ThemeService::active(); $status ??= $_SESSION['theme_status'] ?? null; unset($_SESSION['theme_status']);
         $publishedComposition=\App\Core\CompositionStudio::publishedSpec();
-        $canKeepComposition=($publishedComposition['schema']??'')==='goldensite-owner-frontpage-1'&&\App\Core\IdentityAccess::superuser();
+        $canKeepComposition=in_array($publishedComposition['schema']??'',['goldensite-owner-frontpage-1',\App\Core\CompositionStudio::SCHEMA],true)&&\App\Core\IdentityAccess::superuser();
         $title = 'Identidad visual · Goldensite'; $csrfToken = Csrf::generate();
         ob_start(); require dirname(__DIR__,3).'/views/admin/themes.php'; $content = ob_get_clean(); require dirname(__DIR__,3).'/views/layouts/admin.php';
     }

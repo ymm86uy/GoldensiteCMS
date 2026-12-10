@@ -8,11 +8,8 @@ try {
     if (($argv[1]??'')==='record') {
         $file=$argv[2]??'';
         $report=is_file($file)?json_decode((string)file_get_contents($file,false,null,0,4096),true,8,JSON_THROW_ON_ERROR):null;
-        if (!is_array($report) || !RecoveryReport::valid($report)) throw new RuntimeException('Informe de ensayo inválido.');
-        $archive=dirname(__DIR__).'/storage/backups/'.$report['backup'];
-        if (!is_file($archive) || is_link($archive) || !hash_equals($report['sha256'],hash_file('sha256',$archive))) throw new RuntimeException('El informe no corresponde al ZIP de respaldo local.');
-        $prior=RecoveryReport::verified();
-        if (!$prior || $report['time']>=$prior['time']) Settings::set('last_recovery_drill',json_encode($report,JSON_THROW_ON_ERROR));
+        if (!is_array($report)) throw new RuntimeException('Informe de ensayo inválido.');
+        RecoveryReport::record($report);
         echo "Ensayo registrado en Site Doctor.\n";
         exit;
     }
@@ -23,17 +20,16 @@ try {
     $dbPort=Environment::get('DRILL_DB_PORT','3306');
     $archive=realpath($argv[2]??'');
     $folder=realpath($argv[3]??'');
+    $project=str_replace('\\','/',realpath(dirname(__DIR__)));
+    $target=$folder?str_replace('\\','/',$folder):'';
     if (($argv[1]??'')!=='run' || !$archive || !preg_match('/^release_[a-zA-Z0-9_.-]+\.zip$/D',basename($archive))
-        || !$folder || scandir($folder)!==['.','..'] || !preg_match('/^goldensite_drill_[a-z0-9_]+$/D',$dbName)
+        || !$folder || scandir($folder)!==['.','..'] || strcasecmp($target,$project)===0 || str_starts_with(strtolower($target),strtolower($project).'/') || !preg_match('/^goldensite_drill_[a-z0-9_]+$/D',$dbName)
         || !ctype_digit($dbPort) || (int)$dbPort<1 || (int)$dbPort>65535
         || $dbName===Environment::get('DB_NAME') || $dbUser==='' || $dbPass==='' || $dbUser===Environment::get('DB_USER')) {
         throw new RuntimeException('Uso: recovery-drill.php run <ZIP> <carpeta privada vacía>. Configura DRILL_DB_NAME, DRILL_DB_USER y DRILL_DB_PASS para una base local de ensayo vacía y un usuario dedicado.');
     }
     $db=new PDO('mysql:host=127.0.0.1;port='.$dbPort.';dbname='.$dbName.';charset=utf8mb4',$dbUser,$dbPass,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
-    foreach ($db->query('SHOW GRANTS')->fetchAll(PDO::FETCH_COLUMN) as $grant) {
-        if (str_contains($grant,'WITH GRANT OPTION') || (!str_starts_with($grant,'GRANT USAGE ON *.* TO ')
-            && !str_contains($grant,' ON `'.$dbName.'`.* TO '))) throw new RuntimeException('El usuario de ensayo debe tener permisos exclusivos sobre la base aislada.');
-    }
+    if (!RecoveryReport::exclusiveDatabaseGrants($db->query('SHOW GRANTS')->fetchAll(PDO::FETCH_COLUMN),$dbName)) throw new RuntimeException('El usuario de ensayo debe tener permisos exclusivos sobre la base aislada; escapa los guiones bajos en la concesión de permisos.');
     if ($db->query('SHOW TABLES')->fetchColumn()) throw new RuntimeException('La base del ensayo debe estar vacía.');
     $zip=new ZipArchive();
     if ($zip->open($archive,ZipArchive::CHECKCONS)!==true) throw new RuntimeException('ZIP de respaldo inválido.');

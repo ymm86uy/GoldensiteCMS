@@ -6,6 +6,14 @@ final class ReleaseIntegrity
 {
     public const REFERENCE = 'app/release-integrity.nfx';
 
+    /** Reject recognizable private credentials without printing their contents. */
+    public static function containsPrivateCredential(string $contents): bool
+    {
+        return preg_match('/-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----\s+[A-Za-z0-9+\/=]{20,}/',$contents)===1
+            || preg_match('/\b(?:ghp_|github_pat_)[A-Za-z0-9_]{30,}/',$contents)===1
+            || preg_match('/\bsk-(?:proj-|svcacct-)?[A-Za-z0-9_-]{40,}/',$contents)===1;
+    }
+
     /** One canonical archive reader for release tooling and signed references. */
     public static function archiveManifest(string $archive): array
     {

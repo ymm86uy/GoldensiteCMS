@@ -1,6 +1,6 @@
 # GoldenSiteCMS Comercial
 
-Código de GoldenSiteCMS Comercial 1.0.50, con las mejoras acumuladas de esta edición.
+Código de GoldenSiteCMS Comercial 1.0.51, con las mejoras acumuladas de esta edición.
 
 ## Requisitos
 
@@ -49,3 +49,7 @@ Contacto hereda la cabecera, la tipografía y la identidad de la composición na
 ## Mejoras 1.0.50
 
 FAQ, blog, páginas y errores 404 reutilizan el marco publicado del Estudio nativo o el tema tradicional activo. Los enlaces de accesibilidad conservan el destino del contenido. La búsqueda de módulos comparte una sola implementación con el panel. El catálogo público comercial y la portada promocional siguen siendo exclusivos de Owner.
+
+## Mejoras 1.0.51
+
+Estudio por bloques nativo con filas y columnas, edición directa de texto, movimiento de contenido, temas y navegación compartidos. Se conservan borradores, autoguardado, conflictos e historial sin un segundo constructor. Mejoras comunes en recuperación, respaldos y estado de trabajadores. Instalación del paquete: 141 comprobaciones; actualización desde 1.0.50: 148 comprobaciones, sobre instalaciones locales desechables. El asistente y los recursos exclusivos de Owner no forman parte de Comercial.

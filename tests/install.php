@@ -170,6 +170,18 @@ try {
         else $db->prepare("UPDATE goldensite_module_offers SET tier=? WHERE module_id='release-backup'")->execute([$previousTier]);
         installRequest('/logout',['csrf_token'=>$token]);
     }
+    if (getenv('GOLDENSITE_TEST_STUDIO_BLOCKS')==='1') {
+        require __DIR__.'/studio-blocks.php';
+        return;
+    }
+    if (getenv('GOLDENSITE_TEST_CONTENT_REFLECTION')==='1') {
+        require __DIR__.'/content-reflection.php';
+        return;
+    }
+    if (getenv('GOLDENSITE_TEST_OPERATIONS')==='1') {
+        require __DIR__.'/operations.php';
+        return;
+    }
     if (getenv('GOLDENSITE_TEST_PUBLIC_PAGES')==='1') {
         require __DIR__.'/public-pages.php';
         return;

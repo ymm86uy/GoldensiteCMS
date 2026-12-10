@@ -1,10 +1,11 @@
 <link rel="stylesheet" href="/assets/admin/studio.css?v=<?= $e(\App\Core\ReleaseUpdate::version()) ?>">
 <div class="nx-studio">
+<p><a class="nx-btn primary" href="<?= $e($base) ?>?mode=blocks">Abrir Estudio por bloques</a></p>
 <header class="nx-page-head">
 <div><div class="nx-kicker">GOLDENSITE / ESTUDIO DE COMPOSICIÓN</div><h1>Diseña tu portada</h1><p>Compón el contenido, comprueba el diseño y controla cuándo sale a producción.</p></div>
 <div class="nx-actions"><?php if (\App\Core\ProductEdition::current()==="commercial"): ?><a class="nx-btn" href="<?= $e($base) ?>">Crear mi sitio ↗</a><?php endif ?><span class="nx-pill <?= $active?'good':'' ?>"><?= $active?'Portada compuesta activa':'Portada del tema' ?></span><a href="/" class="nx-btn" target="_blank" rel="noopener">Ver portada pública ↗</a></div>
 </header>
-<nav class="nx-studio-steps" aria-label="Etapas del diseño"><a href="#studio-compose">01 · Componer</a><a href="#studio-review">02 · Revisar y guardar</a><a href="#studio-history">03 · Publicar y recuperar</a></nav>
+<nav class="nx-studio-steps" aria-label="Etapas del diseño"><a href="#studio-compose">Componer</a><a href="#studio-review">Revisar y guardar</a><a href="#studio-history">Publicar y recuperar</a></nav>
 <?php if ($status): ?><p class="nx-alert" role="status"><?= $e($status) ?></p><?php endif; ?>
 <div class="nx-studio-workspace" id="studio-compose">
 <section class="nx-panel"><div class="nx-panel-head"><h2>Contenido y estilo</h2><?= \App\Core\GoldensiteIcon::svg('ai-builder') ?></div>

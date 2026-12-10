@@ -31,9 +31,13 @@ final class ThemeService
                 $db->execute("INSERT IGNORE INTO settings (setting_key,setting_value) VALUES ('builder_draft_html',?)",[Settings::get('custom_ai_frontend')]);
                 $db->fetch("SELECT setting_value FROM settings WHERE setting_key='builder_draft_html' FOR UPDATE");Settings::reset();
                 $data=CompositionStudio::publishedSpec();
-                if(($data['schema']??'')!=='goldensite-owner-frontpage-1'||!class_exists(OwnerFrontpage::class))throw new \InvalidArgumentException('Esta portada no permite conservar su composición al aplicar el tema.');
+                $owner=($data['schema']??'')==='goldensite-owner-frontpage-1'&&class_exists(OwnerFrontpage::class);
+                $blocks=($data['schema']??'')===CompositionStudio::SCHEMA;
+                if(!$owner&&!$blocks)throw new \InvalidArgumentException('Esta portada no permite conservar su composición al aplicar el tema.');
                 $cleanDraft=Settings::get('builder_draft_html')===Settings::get('custom_ai_frontend');
-                $data=OwnerFrontpage::themed($data,$id);$html=CompositionStudio::generate($data);$data['html_sha256']=hash('sha256',$html);
+                Settings::set('active_theme',$id);
+                if($owner)$data=OwnerFrontpage::themed($data,$id);else $data['follow_theme']='1';
+                $html=CompositionStudio::generate($data);$data['html_sha256']=hash('sha256',$html);
                 CompositionStudio::publishDocument($html,$data,'restricted',$cleanDraft);
                 Settings::set('active_theme',$id);$pdo->commit();
             }catch(\Throwable $error){$pdo->rollBack();Settings::reset();throw $error;}

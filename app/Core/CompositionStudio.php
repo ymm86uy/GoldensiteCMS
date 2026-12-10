@@ -34,7 +34,7 @@ final class CompositionStudio
             'service_1_title'=>'Estrategia','service_1_text'=>'Define un rumbo claro para tu siguiente etapa.',
             'service_2_title'=>'Diseño','service_2_text'=>'Convierte tus ideas en una experiencia con identidad.',
             'service_3_title'=>'Desarrollo','service_3_text'=>'Haz realidad un proyecto preparado para crecer.',
-            'sections'=>['services','about','contact'],'form_id'=>'0','gallery_id'=>'0','site_mode'=>'single'];
+            'sections'=>['services','about','contact'],'form_id'=>'0','gallery_id'=>'0','site_mode'=>'single','follow_theme'=>'0','navigation_source'=>'composition','header_layout'=>'spread','header_sticky'=>'0','block_rows'=>[]];
         foreach (self::SECTIONS as $key=>$section) {
             $data[$key.'_slug']=$section['slug'];
             $data[$key.'_title']??=$section['label'];$data[$key.'_text']??='';
@@ -48,6 +48,8 @@ final class CompositionStudio
         if (($input['schema']??null)==='goldensite-owner-frontpage-1' && class_exists(OwnerFrontpage::class)) return OwnerFrontpage::validate($input);
         if (($input['schema']??null)!==self::SCHEMA) throw new \InvalidArgumentException('Formato de composición desconocido.');
         $data=['schema'=>self::SCHEMA];
+        foreach(['follow_theme'=>['0','1'],'navigation_source'=>['composition','menus'],'header_layout'=>['spread','center'],'header_sticky'=>['0','1']] as $key=>$allowed){$value=$input[$key]??self::defaults()[$key];if(!is_string($value)||!in_array($value,$allowed,true))throw new \InvalidArgumentException('Revisa el tema y el encabezado de la composición.');$data[$key]=$value;}
+        $data['block_rows']=StudioBlocks::validate($input['block_rows']??[],$complete);
         $data['site_mode']=$input['site_mode']??'single';
         if (!is_string($data['site_mode']) || !in_array($data['site_mode'],['single','multipage'],true)) throw new \InvalidArgumentException('Selecciona una estructura de sitio válida.');
         foreach (self::SECTIONS as $section=>$info) {
@@ -137,6 +139,23 @@ final class CompositionStudio
     {
         $map=json_decode(Settings::get('builder_site_pages','{}'),true,8);
         return is_array($map)?array_intersect_key($map,self::SECTIONS):[];
+    }
+    /** Read the published composition; never create page copies for its sections. */
+    public static function publishedEntries(): array
+    {
+        $data=self::publishedSpec();if(!$data)return [];
+        $owner=($data['schema']??'')==='goldensite-owner-frontpage-1'&&ProductEdition::current()==='owner'&&class_exists(OwnerFrontpage::class);
+        if(!$owner&&($data['site_mode']??'single')==='multipage')return [];
+        $labels=$owner?OwnerFrontpage::catalog()['groups']:self::labels();
+        $sections=$owner?($data['blocks']??[]):($data['sections']??[]);
+        $html=Settings::get('custom_ai_frontend');$entries=[];
+        foreach($sections as $section) {
+            if(!is_string($section)||!isset($labels[$section]))continue;
+            $anchor=preg_match('~\bid=["\x27]'.preg_quote($section,'~').'["\x27]~',$html)===1;
+            $entries[]=['title'=>$labels[$section],'url'=>$anchor?'/#'.$section:'/','editor'=>AdminPath::url('/admin/ai-builder').'#'.($owner?'owner-':'gs-section-').$section,'origin'=>'Sección de la portada publicada'];
+        }
+        if(!$owner)foreach($data['block_rows']??[] as $index=>$row)$entries[]=['title'=>$row['title']?:'Fila de bloques '.($index+1),'url'=>'/#block-row-'.($index+1),'editor'=>AdminPath::url('/admin/ai-builder').'?mode=blocks#studio-blocks','origin'=>'Fila de la composición publicada'];
+        return $entries;
     }
 
     /** Called inside the existing studio publication transaction and row lock. */

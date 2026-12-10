@@ -32,13 +32,12 @@ final class SettingsController
             }
             if ($action==='test_smtp_delivery') {
                 if (!\App\Core\IdentityAccess::superuser()) { http_response_code(403); return; }
-                $recipient=Settings::get('admin_email');
-                if (!filter_var($recipient,FILTER_VALIDATE_EMAIL)) throw new \InvalidArgumentException('Guarda un correo administrativo válido.');
+                $recipient=\App\Core\MailHealth::recipient($_POST['smtp_test_to']??null);
                 if (!\App\Core\RateLimiter::consume('smtp-delivery-test',3,600)) throw new \InvalidArgumentException('Espera unos minutos antes de volver a enviar.');
                 $reference=strtoupper(bin2hex(random_bytes(4)));
                 $sent=MailTransport::send($recipient,'Prueba de entrega GoldenSiteCMS '.$reference,'Si recibiste este correo, la entrega funcionó. Referencia '.$reference.'.');
-                \App\Core\MailHealth::record('delivery',$sent,$reference);
-                $_SESSION['settings_msg']=$sent?['type'=>'success','msg'=>'El servidor SMTP aceptó el mensaje '.$reference.'. Confirma su llegada en el buzón administrativo.']:['type'=>'warning','msg'=>'El servidor SMTP no aceptó la prueba. Revisa las credenciales, el remitente y el registro del servidor.'];
+                \App\Core\MailHealth::record('delivery',$sent,$reference,$recipient);
+                $_SESSION['settings_msg']=$sent?['type'=>'success','msg'=>'El servidor SMTP aceptó el mensaje '.$reference.'. Confirma su llegada en el buzón elegido.']:['type'=>'warning','msg'=>'El servidor SMTP no aceptó la prueba. Revisa las credenciales, el remitente y el registro del servidor.'];
                 header('Location: '.\App\Core\AdminPath::url('/admin/settings#correo'),true,303); return;
             }
             if ($action==='import_external_analyze') { unset($_SESSION['external_import_token']); $sql=\App\Core\CmsDumpReader::readUpload($_FILES['external_sql_file']??[]); $plan=\App\Core\CmsMigration::plan($sql,\App\Core\ConsoleView::field($_POST,'source_cms',20),($_POST['import_users']??'')==='1'); $_SESSION['external_import_token']=\App\Core\CmsMigration::save($plan); header('Location: /admin/settings#external-import'); return; }

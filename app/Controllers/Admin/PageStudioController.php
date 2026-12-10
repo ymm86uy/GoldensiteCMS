@@ -93,6 +93,7 @@ class PageStudioController
                     }
                     EditorialHistory::record($this->entity,$selected,null);
                     $db->execute($this->query('UPDATE goldensite_pages SET title=?,slug=?,content=?,meta_title=?,meta_description=?,status=?,is_published=? WHERE id=?'),[$title,$slug,$content,$metaTitle,$metaDescription,$state,$state==='published'?1:0,$id]);
+                    \App\Core\Navigation::contentRenamed($selected['slug'],$slug,$this->entity==='post');
                 }
                 else { if ($db->fetch($this->query('SELECT id FROM goldensite_pages WHERE slug=?'),[$slug])) throw new \InvalidArgumentException('Ya existe una página con esa dirección. Ábrela para editarla.'); $db->execute($this->query('INSERT INTO goldensite_pages (title,slug,content,meta_title,meta_description,status,is_published) VALUES (?,?,?,?,?,?,?)'),[$title,$slug,$content,$metaTitle,$metaDescription,$state,$state==='published'?1:0]); $id=(int)$db->getConnection()->lastInsertId(); }
                 EditorialHistory::record($this->entity,['id'=>$id,'title'=>$title,'slug'=>$slug,'content'=>$content,'meta_title'=>$metaTitle,'meta_description'=>$metaDescription,'status'=>$state],Auth::user());
@@ -118,6 +119,7 @@ class PageStudioController
             }
         }
         $workflow=$selected?EditorialWorkflow::get($this->entity,(int)$selected['id']):null;
-        ConsoleView::render('page_studio',compact('selected','editor','history','compare','recovery','pages','q','page','status','route','workflow')+['entity'=>$this->entity,'palette'=>ThemeService::profile(),'theme'=>ThemeService::active()],$this->entity==='post'?'Artículos · Goldensite':'Páginas · Goldensite');
+        $publishedSections=$this->entity==='page'?\App\Core\CompositionStudio::publishedEntries():[];
+        ConsoleView::render('page_studio',compact('selected','editor','history','compare','recovery','pages','q','page','status','route','workflow','publishedSections')+['entity'=>$this->entity,'palette'=>ThemeService::profile(),'theme'=>ThemeService::active()],$this->entity==='post'?'Artículos · Goldensite':'Páginas · Goldensite');
     }
 }

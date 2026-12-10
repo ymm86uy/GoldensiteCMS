@@ -14,6 +14,7 @@ $nxNavigation = [
     'Infraestructura' => [['/admin/waf','WAF y análisis de archivos'],['/admin/backups','Actualizaciones y respaldos'],['/admin/settings','Configuración'],['/admin/identity-access','Goldensite Identity & Access']]
 ];
 if (ProductEdition::current()==='owner') $nxNavigation['Infraestructura'][]=['/admin/deploy-manager','Goldensite Deploy Manager'];
+if (ProductEdition::current()==='owner' && class_exists(\Modules\GoldensiteOwnerAssistant\Assistant::class) && \Modules\GoldensiteOwnerAssistant\Assistant::ownerAvailable() && \App\Core\IdentityAccess::superuser()) $nxNavigation['Infraestructura'][]=['/admin/owner-assistant','YADE IA'];
 if (ProductEdition::current() === 'owner' && OwnerAccess::eligible()) $nxNavigation['Infraestructura'][] = ['/admin/owner','Owner · licencias'];
 if (\App\Core\IdentityAccess::superuser() && \App\Core\FrontendEngine::isModuleActive('security-audit')) {
     $nxNavigation['Infraestructura'][]=['/admin/security-audit','Auditoría de seguridad'];

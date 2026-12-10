@@ -64,6 +64,13 @@ $router->post('/admin/pages/home', [\App\Controllers\Admin\PageStudioController:
 $router->get('/admin/posts', [\App\Controllers\Admin\PostStudioController::class, 'index']);
 $router->post('/admin/posts', [\App\Controllers\Admin\PostStudioController::class, 'index']);
 if (\App\Core\ProductEdition::current()==='owner') {
+    if (class_exists(\Modules\GoldensiteOwnerAssistant\Assistant::class) && \Modules\GoldensiteOwnerAssistant\Assistant::ownerAvailable()) {
+        foreach (['get','post'] as $yadeMethod) {
+            $router->$yadeMethod('/admin/owner-assistant',[\Modules\GoldensiteOwnerAssistant\Controller::class,'index']);
+            $router->$yadeMethod('/admin/owner-assistant/preview',[\Modules\GoldensiteOwnerAssistant\Controller::class,'preview']);
+        }
+        $router->get('/admin/owner-assistant/style',[\Modules\GoldensiteOwnerAssistant\Controller::class,'style']);
+    }
     $router->get('/admin/owner', [OwnerController::class, 'index']);
     $router->post('/admin/owner', [OwnerController::class, 'index']);
 }

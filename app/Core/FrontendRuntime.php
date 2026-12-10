@@ -22,6 +22,7 @@ final class FrontendRuntime
         if (FrontendEngine::isModuleActive('forum')) echo '<p><a href="/forum">Foro de la comunidad</a></p>';
         if (FrontendEngine::isModuleActive('social-network')) echo '<p><a href="/social">Red social</a></p>';
         echo self::cookieFooter();
+        if (ProductEdition::current()==='owner' && class_exists(\Modules\GoldensiteOwnerAssistant\Assistant::class)) echo \Modules\GoldensiteOwnerAssistant\Assistant::frontpageWidget();
         return ob_get_clean();
     }
 
@@ -52,6 +53,7 @@ final class FrontendRuntime
 
     public static function decorate(string $html): string
     {
+        $html=Navigation::decorateComposition($html);
         $footer = self::footer();
         $position = strripos($html, '</body>');
         return $position === false ? $html . $footer : substr_replace($html, $footer, $position, 0);
