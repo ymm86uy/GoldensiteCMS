@@ -2,7 +2,7 @@
 namespace App\Core;
 final class ModuleCatalog
 {
-    public const FREE = ['activity-log', 'gdpr-banner', 'sitemap', 'webhooks', 'asset-optimizer', 'qr-generator', 'import-export', 'blog', 'edge-waf', 'native-metrics', 'monitor-redirects', 'admin-tools', 'maintenance-mode', 'site-health', 'live-chat', 'deploy-manager', 'identity-access', 'form-builder', 'booking', 'support-desk', 'academy', 'events', 's3-connector', 'weather-time'];
+    public const FREE = ['stickers', 'activity-log', 'gdpr-banner', 'sitemap', 'webhooks', 'asset-optimizer', 'qr-generator', 'import-export', 'blog', 'edge-waf', 'native-metrics', 'monitor-redirects', 'admin-tools', 'maintenance-mode', 'site-health', 'live-chat', 'deploy-manager', 'identity-access', 'form-builder', 'booking', 'support-desk', 'academy', 'events', 's3-connector', 'weather-time'];
     public static function canonical(string $id): string
     {
         $id = strtolower(trim($id));
@@ -49,6 +49,7 @@ final class ModuleCatalog
     {
         static $modules = null;
         $modules ??= [
+            ['id'=>'stickers','name'=>'Goldensite Stickers','is_pro'=>false,'url'=>'/admin/stickers','desc'=>'Paquetes de personajes 3D y reacciones administrables con imágenes optimizadas e historial conservado.'],
             ['id'=>'ads','name'=>'Goldensite ADS','is_pro'=>false,'url'=>'/admin/ads','desc'=>'Campañas patrocinadas con programación, posiciones, rotación por prioridad y navegación sin anuncios para cuentas VIP.'],
             ['id'=>'weather-time','name'=>'Goldensite Weather & Time','is_pro'=>false,'url'=>'/admin/weather-time','desc'=>'Reloj local y clima por ubicación aproximada, con permiso del visitante y posición configurable.'],
             ['id'=>'deploy-manager','name'=>'Goldensite Deploy Manager','is_pro'=>false,'url'=>'/admin/deploy-manager','desc'=>'Versiones de contenido en prueba y producción, publicación y recuperación con respaldo automático.'],

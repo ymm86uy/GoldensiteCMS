@@ -16,6 +16,6 @@ final class ProductEdition
         if (str_starts_with($path,'public/assets/yade/')) return true;
         if (preg_match('~^(?:app/core/ownerfrontpage\.php$|views/frontend/owner-site/|views/frontend/module_catalog\.php$|public/assets/owner-site/|public/assets/admin/owner-frontpage\.(?:js|css)$)~D',$path)) return true;
         if (preg_match('~^docs/canal-owner-[^/]+\.md$|^deployment/commercial-channel-index\.php$~D',$path)) return true;
-        return preg_match('~^(?:app/controllers/admin/owner(?:security)?controller\.php$|app/core/owner(?:access|licensing|licenseservice|catalog|updatepublication)\.php$|views/admin/owner(?:[./_]|$)|tools/(?:configure-owner|sign-update|sign-extension|build-release|build-update|build-forum-package|publish-update)\.php$|docs/(?:owner-y-licencias\.md|politica-de-cookies-goldensitecms\.html)$|tests/)~D',$path)===1;
+        return preg_match('~^(?:app/controllers/admin/owner(?:security)?controller\.php$|app/core/owner(?:access|licensing|licenseservice|catalog|updatepublication)\.php$|views/admin/owner(?:[./_]|$)|tools/(?:configure-owner|sign-update|sign-extension|sign-sticker-pack|build-release|build-update|build-forum-package|publish-update)\.php$|docs/(?:owner-y-licencias\.md|politica-de-cookies-goldensitecms\.html)$|tests/)~D',$path)===1;
     }
 }

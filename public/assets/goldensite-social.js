@@ -177,6 +177,7 @@ if(social) {
     function echoCard(echo){
         const card=element('article',null,'gs-social-echo');
         const path='echoes/'+encodeURIComponent(echo.id);
+        if(social.dataset.stickers==='1'){const reactions=element('div');reactions.dataset.stickerReactions='';reactions.dataset.kind='social';reactions.dataset.subject=String(echo.id);reactions.dataset.token=social.dataset.token;reactions.dataset.canReact='1';card.append(reactions);}
         const halo=element('div',null,'gs-social-orb');
         halo.setAttribute('aria-hidden','true');
         card.append(halo,element('p',echo.username||'Cuenta retirada','gs-social-author'),element('h3',echo.title),element('p',echo.body),element('p','Halo · '+echo.halo+' participaciones','gs-social-author'));

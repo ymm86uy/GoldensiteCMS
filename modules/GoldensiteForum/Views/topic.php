@@ -2,8 +2,10 @@
 use Modules\GoldensiteForum\{Markdown,Reputation};
 use Modules\GoldensiteForum\Models\TopicModel;
 $url=TopicModel::url($topic);
+$stickerWidgets=\Modules\GoldensiteStickers\Widget::forum($replies,$url.'/react',$csrf,$user,$participant&&!$topic['closed']);
 $members=Reputation::summary(array_column([$topic,...$replies],'author_id'));
 ?>
+<?= \Modules\GoldensiteStickers\Catalog::enabled()?\Modules\GoldensiteStickers\Widget::assets():'' ?>
 <section class="gs-forum">
 <nav aria-label="Ruta del foro"><a href="/forum">Foro</a> / <a href="/forum/board/<?= $e($board['slug']) ?>"><?= $e($board['name']) ?></a></nav>
 <header><h1><?= $e($topic['title']) ?></h1><p><?= $e(TopicModel::KINDS[$topic['kind']]) ?><?= $topic['closed']?' · Cerrado':'' ?><?= $topic['pinned']?' · Fijado':'' ?></p></header>
@@ -28,6 +30,7 @@ $members=Reputation::summary(array_column([$topic,...$replies],'author_id'));
 <div class="gs-forum-message"><?= Markdown::render($post['body']) ?></div>
 <?php $files=$attachments[(int)$post['id']]??[]; require __DIR__.'/attachments.php'; ?>
 <p>Me gusta <?= (int)$post['likes'] ?> · Útil <?= (int)$post['helpful'] ?></p>
+<?= $stickerWidgets[(int)$post['id']]??'' ?>
 <div class="gs-forum-actions">
 <?php if ($participant && !$topic['closed'] && $post['author_id'] && (int)$post['author_id']!==$user): ?><form class="gs-forum-actions" method="post" action="<?= $e($url) ?>/react"><?= $csrf ?><input type="hidden" name="reply" value="<?= (int)$post['id'] ?>"><button name="reaction" value="like">Me gusta</button><button name="reaction" value="helpful">Útil</button><button name="reaction" value="remove">Quitar reacción</button></form><?php endif ?>
 <?php if ($participant && $canSolve && $topic['kind']==='question' && !$topic['closed']): ?><form method="post" action="<?= $e($url) ?>/action"><?= $csrf ?><input type="hidden" name="action" value="solution"><button name="target" value="<?= (int)$post['id'] ?>"><?= (int)$topic['solution_id']===(int)$post['id']?'Quitar solución':'Elegir solución' ?></button></form><?php endif ?>

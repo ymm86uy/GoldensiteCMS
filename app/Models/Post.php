@@ -32,8 +32,9 @@ class Post
     {
         $db = Database::getInstance();
         $canonical = $db->fetchOne("SELECT * FROM goldensite_posts WHERE slug = :slug", ['slug' => $slug]);
-        if ($canonical !== null) return $canonical['status'] === 'published' ? $canonical : null;
-        return $db->fetchOne("SELECT * FROM posts WHERE slug = :slug AND status = 'published'", ['slug' => $slug]);
+        if ($canonical !== null) return $canonical['status'] === 'published' ? $canonical+['_sticker_kind'=>'post'] : null;
+        $legacy=$db->fetchOne("SELECT * FROM posts WHERE slug = :slug AND status = 'published'", ['slug' => $slug]);
+        return $legacy===null?null:$legacy+['_sticker_kind'=>'legacy-post'];
     }
 
     public static function findById(int $id): ?array

@@ -35,7 +35,8 @@ final class ReplyModel
         Forum::transaction(static function () use ($topic,$reply,$actor,$reaction): void {
             TopicModel::live($topic,true);
             $row = self::visible($topic,$reply);
-            if (!$row || (int)$row['author_id']===$actor || !$row['author_id'] || !in_array($reaction,['like','helpful','remove'],true)) throw new \InvalidArgumentException('Reacción inválida.');
+            $stickerValid=preg_match('/^s:([1-9][0-9]{0,9})$/D',$reaction,$match) && \Modules\GoldensiteStickers\Catalog::enabled() && \Modules\GoldensiteStickers\Catalog::find((int)$match[1],true,true);
+            if (!$row || (int)$row['author_id']===$actor || !$row['author_id'] || (!in_array($reaction,['like','helpful','remove'],true)&&!$stickerValid)) throw new \InvalidArgumentException('Reacción inválida.');
             $db = Forum::db();
             if ($reaction==='remove') $db->execute('DELETE FROM goldensite_forum_reactions WHERE reply_id=? AND user_id=?', [$reply,$actor]);
             else $db->execute('INSERT INTO goldensite_forum_reactions (reply_id,user_id,reaction) VALUES (?,?,?) ON DUPLICATE KEY UPDATE reaction=VALUES(reaction)', [$reply,$actor,$reaction]);

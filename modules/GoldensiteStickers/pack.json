@@ -1,0 +1,157 @@
+{
+    "format": "goldensite-stickers-1",
+    "id": "goldensite-emociones-3d",
+    "name": "Goldensite Emociones 3D",
+    "stickers": [
+        {
+            "key": "joy",
+            "label": "Alegría",
+            "file": "joy.webp",
+            "sha256": "0d93b5934559d7dd52fc9b9c30a3c7866c45e97c3bc8d5b7b69c0ec8ed8647fb"
+        },
+        {
+            "key": "love",
+            "label": "Cariño",
+            "file": "love.webp",
+            "sha256": "b5091567cbe32e3a57f5db05ef981f8b3b2679ce28a84967108a9e9925448785"
+        },
+        {
+            "key": "laugh",
+            "label": "Me divierte",
+            "file": "laugh.webp",
+            "sha256": "4ccac59ab17bdeb398561db14cb3d8bc1f724f9ea3e87f86537a9186ac4176b8"
+        },
+        {
+            "key": "wow",
+            "label": "Me sorprende",
+            "file": "wow.webp",
+            "sha256": "890c0446443e8c4a60bfbb8d983097f755d079227634a0a06605452364cb8d25"
+        },
+        {
+            "key": "thanks",
+            "label": "Gracias",
+            "file": "thanks.webp",
+            "sha256": "3473115a370826ff4437d5b0d1b4db274f04d931202208623b54c94a6047c1e9"
+        },
+        {
+            "key": "applause",
+            "label": "Aplausos",
+            "file": "applause.webp",
+            "sha256": "70062d0b94f2e997bbd6b4c61cb3b55cfa6dfe99c473c6c20683d485eb077510"
+        },
+        {
+            "key": "celebrate",
+            "label": "Celebración",
+            "file": "celebrate.webp",
+            "sha256": "59b0d014614b4dec2a0ee1197bb1dca9938bdc9a7264f7c59e574eb93faacc33"
+        },
+        {
+            "key": "thinking",
+            "label": "Pensativo",
+            "file": "thinking.webp",
+            "sha256": "1e174ed3dd3f100ed200d1fbc3d46285a61e486218f6203610c1ce1e5095a67c"
+        },
+        {
+            "key": "curious",
+            "label": "Curiosidad",
+            "file": "curious.webp",
+            "sha256": "eb9ed90fd14ee61fbb09ed1051d56eb38c7e52f0c6a1a5e68cb7ab6d9ea61a5d"
+        },
+        {
+            "key": "sad",
+            "label": "Tristeza",
+            "file": "sad.webp",
+            "sha256": "f4c5d8f7d221678238a747a9282616388d37b2ae18340dede79e1a34dbd03a68"
+        },
+        {
+            "key": "angry",
+            "label": "Molestia",
+            "file": "angry.webp",
+            "sha256": "818eec8eba551c8ff88e1f89a6e29ae258d951dd5381562c20b19df7a9e29b10"
+        },
+        {
+            "key": "hope",
+            "label": "Esperanza",
+            "file": "hope.webp",
+            "sha256": "44973d86829ca64a404c1f00f1bb6554853863c22a96ebd7ed12fb43a84d048d"
+        },
+        {
+            "key": "helpful",
+            "label": "Me ayuda",
+            "file": "helpful.webp",
+            "sha256": "4e0ce22e32fd721b56051db820fa924102fc569f29772cbc44f65dfbfaaf3907"
+        },
+        {
+            "key": "bravo",
+            "label": "Excelente",
+            "file": "bravo.webp",
+            "sha256": "04ff31d3ec1b637a0f2495900dc52c8296673937e3fededcb27347ae21a02fdf"
+        },
+        {
+            "key": "agree",
+            "label": "De acuerdo",
+            "file": "agree.webp",
+            "sha256": "d789cd22ef3db6c917c239211f82617af877b2108bda5f2e3dd0471edbd40429"
+        },
+        {
+            "key": "support",
+            "label": "Te apoyo",
+            "file": "support.webp",
+            "sha256": "e651258f65aba9939a9fc90e42a1e0b2911da5b0d1514c0fea8fecc09af5e55e"
+        },
+        {
+            "key": "relaxed",
+            "label": "Tranquilidad",
+            "file": "relaxed.webp",
+            "sha256": "d2656af1ae8cb8f16220e1880ab8a0e9395947681d54540a81148decd6087792"
+        },
+        {
+            "key": "surprise",
+            "label": "Asombro",
+            "file": "surprise.webp",
+            "sha256": "cdcf8f9e140f42f312f8b2e144bc60d917c744eab0ef28533b058d53cf26bf55"
+        },
+        {
+            "key": "shy",
+            "label": "Timidez",
+            "file": "shy.webp",
+            "sha256": "6b94907856b82a7bfbf6da8854bfc41531b22334e943c723b964e48a0d8fc894"
+        },
+        {
+            "key": "tired",
+            "label": "Cansancio",
+            "file": "tired.webp",
+            "sha256": "0d687507194b3edffc34487887a2b2dc4954088848ff6d92ba0163e55c80e802"
+        },
+        {
+            "key": "hug",
+            "label": "Un abrazo",
+            "file": "hug.webp",
+            "sha256": "794ac85f8cfeec8591d5670831b93f46775b9fa9deafe6e7824ada2adb7d4673"
+        },
+        {
+            "key": "genius",
+            "label": "Gran idea",
+            "file": "genius.webp",
+            "sha256": "8cf2d146bff8d003e7a8f595b9373d556eac20babc2f94326a14371978cdb701"
+        },
+        {
+            "key": "cheer",
+            "label": "Ánimo",
+            "file": "cheer.webp",
+            "sha256": "d40aba6a104c06a12ded23f4b255eee65d54479717c0e36edefdc7fcb2701958"
+        },
+        {
+            "key": "confused",
+            "label": "Tengo dudas",
+            "file": "confused.webp",
+            "sha256": "f6ddae2e16400cb578c3d86df53f1e304a179c716a1524529d9951f102eae60c"
+        },
+        {
+            "key": "party",
+            "label": "Fiesta",
+            "file": "party.webp",
+            "sha256": "13d30c452a34ea3ffbe037a5d22ce259627b7094288f8e6022d331a4cf5dfd04"
+        }
+    ]
+}

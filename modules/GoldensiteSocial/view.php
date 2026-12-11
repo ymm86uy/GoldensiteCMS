@@ -1,5 +1,5 @@
 <link rel="stylesheet" href="/assets/goldensite-social.css?v=2">
-<section class="gs-social" data-social data-token="<?= $e($csrf) ?>">
+<section class="gs-social" data-social data-stickers="<?= \Modules\GoldensiteStickers\Catalog::enabled()?1:0 ?>" data-token="<?= $e($csrf) ?>">
 <header class="gs-social-hero"><div><h1>GoldensiteCMS Social Network</h1><p>Comparte un eco y explora las conversaciones de la comunidad.</p></div><a href="#gs-create">Crear eco</a></header>
 <div class="gs-social-grid">
 <section class="gs-social-panel gs-social-map-panel"><h2>Mapa de frecuencias</h2><p>Abre las burbujas para ver los ecos recientes. Las burbujas agrupadas muestran cuántos ecos contienen.</p>
@@ -25,4 +25,4 @@
 <p role="status" data-social-status></p>
 <h2>Ecos recientes</h2><div class="gs-social-feed" data-echoes></div><button type="button" data-more hidden>Ver más ecos</button>
 <noscript>Activa JavaScript para cargar los ecos y el mapa.</noscript>
-</section><script src="/assets/goldensite-social.js?v=2" defer></script>
+</section><?= \Modules\GoldensiteStickers\Catalog::enabled()?\Modules\GoldensiteStickers\Widget::assets():'' ?><script src="/assets/goldensite-social.js?v=2" defer></script>

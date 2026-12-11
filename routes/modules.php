@@ -1,4 +1,5 @@
 <?php
+require dirname(__DIR__).'/modules/GoldensiteStickers/routes.php';
 if (is_file($forumRoutes=dirname(__DIR__).'/modules/GoldensiteForum/routes.php')) require $forumRoutes;
 unset($forumRoutes);
 if (is_file($socialRoutes=dirname(__DIR__).'/modules/GoldensiteSocial/routes.php')) require $socialRoutes;
