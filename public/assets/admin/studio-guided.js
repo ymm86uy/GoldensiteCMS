@@ -53,7 +53,7 @@
             if(!response.ok||!result.url)throw new Error(result.error||'La protección de cargas no permitió subir la imagen. Revisa el WAF.');
             const target=document.querySelector('[data-studio-upload-target]').value;
             for(const select of form.querySelectorAll('[data-studio-image-select]')){const option=document.createElement('option');option.value=result.url;option.textContent=file.name;select.append(option);if(select.name===target)select.value=result.url}
-            uploadStatus.textContent='Imagen guardada en tu biblioteca. Revisa su descripción antes de publicar.';input.value='';const focusField=target==='image'?'image_alt':target==='logo'?'name':target.replace(/\[image\]$/,'[image_alt]');form.elements.namedItem(focusField)?.focus();changed();
+            uploadStatus.textContent='Imagen guardada en tu biblioteca. Revisa su descripción antes de publicar.';input.value='';const focusField=target==='image'?'image_alt':target==='logo'?'name':target.replace(/\[image\]$/,'[image_alt]');(form.elements.namedItem(focusField)||form.elements.namedItem(target.replace(/\[image\]$/,'[alt]')))?.focus();changed();
         }catch(error){uploadStatus.textContent=error.message||'No se pudo subir la imagen.'}finally{uploading=false;queueSave()}
     });
     form.addEventListener('submit',event=>{

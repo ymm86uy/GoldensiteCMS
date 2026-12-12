@@ -23,7 +23,7 @@ final class CompositionStudio
         'booking'=>['label'=>'Reservas','slug'=>'reservas','summary'=>'Conecta con Booking & Appointments.'],
     ];
     public const COLLECTIONS=[
-        'projects'=>['limit'=>3,'fields'=>['title'=>['Título',100,'text'],'text'=>['Descripción',600,'textarea'],'image'=>['Imagen',255,'image'],'image_alt'=>['Descripción de la imagen',200,'text'],'url'=>['Enlace del proyecto (opcional)',255,'url']]],
+        'projects'=>['limit'=>3,'fields'=>['title'=>['Título',100,'text'],'text'=>['Descripción',600,'textarea'],'image'=>['Imagen',255,'image'],'image_alt'=>['Descripción de la imagen',200,'text'],'url'=>['Enlace del proyecto (opcional)',255,'url'],'cta'=>['Texto del enlace (vacío: Ver proyecto)',80,'text']]],
         'team'=>['limit'=>3,'fields'=>['name'=>['Nombre',100,'text'],'role'=>['Cargo',100,'text'],'text'=>['Presentación',500,'textarea'],'image'=>['Fotografía',255,'image'],'image_alt'=>['Descripción de la fotografía',200,'text']]],
         'testimonials'=>['limit'=>3,'fields'=>['quote'=>['Testimonio',900,'textarea'],'name'=>['Autor',100,'text'],'role'=>['Referencia o cargo (opcional)',150,'text']]],
         'faq'=>['limit'=>6,'fields'=>['question'=>['Pregunta',200,'text'],'answer'=>['Respuesta',1200,'textarea']]],
@@ -41,7 +41,7 @@ final class CompositionStudio
             'service_1_title'=>'Estrategia','service_1_text'=>'Define un rumbo claro para tu siguiente etapa.',
             'service_2_title'=>'Diseño','service_2_text'=>'Convierte tus ideas en una experiencia con identidad.',
             'service_3_title'=>'Desarrollo','service_3_text'=>'Haz realidad un proyecto preparado para crecer.',
-            'sections'=>['services','about','contact'],'form_id'=>'0','gallery_id'=>'0','site_mode'=>'single','follow_theme'=>'0','navigation_source'=>'composition','header_layout'=>'spread','header_sticky'=>'0','block_rows'=>[]];
+            'sections'=>['services','about','contact'],'form_id'=>'0','gallery_id'=>'0','site_mode'=>'single','follow_theme'=>'0','navigation_source'=>'composition','header_layout'=>'spread','header_sticky'=>'0','block_rows'=>[],'buttons'=>[],'hero_buttons'=>[]];
         foreach (self::SECTIONS as $key=>$section) {
             $data[$key.'_slug']=$section['slug'];
             $data[$key.'_title']??=$section['label'];$data[$key.'_text']??='';
@@ -55,6 +55,16 @@ final class CompositionStudio
         if (($input['schema']??null)==='goldensite-owner-frontpage-1' && class_exists(OwnerFrontpage::class)) return OwnerFrontpage::validate($input);
         if (($input['schema']??null)!==self::SCHEMA) throw new \InvalidArgumentException('Formato de composición desconocido.');
         $data=['schema'=>self::SCHEMA];
+        $data['hero_buttons']=StudioBlocks::validateButtons($input['hero_buttons']??[],$complete);
+        $buttons=$input['buttons']??[];$slots=self::buttonSlots();
+        if(!is_array($buttons)||array_diff_key($buttons,$slots))throw new \InvalidArgumentException('Revisa los botones del diseño.');
+        $data['buttons']=[];
+        foreach($buttons as $slot=>$button){
+            if(!is_array($button)||array_diff(array_keys($button),['text','url']))throw new \InvalidArgumentException('Formato de botón inválido.');
+            $text=self::text($button['text']??'',80,false,'Texto del botón');$url=self::text($button['url']??'',255,false,'Destino del botón');
+            if($url!==''&&!Navigation::safeUrl($url))throw new \InvalidArgumentException('Usa una dirección interna o HTTPS en los botones.');
+            if($text!==''||$url!=='')$data['buttons'][$slot]=compact('text','url');
+        }
         foreach(self::HERO_OPTIONS as $key=>$options){$value=$input[$key]??self::HERO_DEFAULTS[$key];if(!is_string($value)||!array_key_exists($value,$options))throw new \InvalidArgumentException('Revisa la composición y los efectos de la portada.');$data[$key]=$value;}
         foreach(['follow_theme'=>['0','1'],'navigation_source'=>['composition','menus'],'header_layout'=>['spread','center'],'header_sticky'=>['0','1']] as $key=>$allowed){$value=$input[$key]??self::defaults()[$key];if(!is_string($value)||!in_array($value,$allowed,true))throw new \InvalidArgumentException('Revisa el tema y el encabezado de la composición.');$data[$key]=$value;}
         $data['block_rows']=StudioBlocks::validate($input['block_rows']??[],$complete);
@@ -96,6 +106,7 @@ final class CompositionStudio
                 foreach ($collection['fields'] as $field=>[$label,$max,$kind]) $row[$field]=self::text($item[$field]??'',$max,$kind==='textarea',$label);
                 if (($row['image']??'')!=='') { self::imagePath($row['image']);if ($row['image_alt']==='') throw new \InvalidArgumentException('Describe cada imagen del bloque.'); }
                 if (($row['url']??'')!==''&&!Navigation::safeUrl($row['url'])) throw new \InvalidArgumentException('Usa enlaces internos o HTTPS en los proyectos.');
+                if($complete&&$key==='projects'&&$row['cta']!==''&&$row['url']==='')throw new \InvalidArgumentException('Añade el destino del enlace del proyecto o deja su texto vacío.');
                 $data[$key][]=$row;
             }
             if ($complete&&in_array($key,$sections,true)&&!self::items($data,$key)) throw new \InvalidArgumentException('Completa al menos un elemento de '.self::SECTIONS[$key]['label'].'.');
@@ -130,6 +141,19 @@ final class CompositionStudio
     }
 
     public static function items(array $data,string $key): array { return array_values(array_filter($data[$key]??[],static fn($item)=>is_array($item)&&self::completeItem($key,$item))); }
+
+    public static function buttonSlots(): array
+    {
+        $slots=['header'=>'Botón del encabezado','contact'=>'Botón de contacto'];
+        foreach(self::SECTIONS as $section=>$info)$slots['page_'.$section]='Tarjeta de página · '.$info['label'];
+        return $slots;
+    }
+
+    public static function button(array $data,string $slot,string $text,string $url): array
+    {
+        $override=$data['buttons'][$slot]??[];
+        return ['text'=>($override['text']??'')!==''?$override['text']:$text,'url'=>($override['url']??'')!==''?$override['url']:$url];
+    }
 
     public static function publishedSpec(): ?array
     {

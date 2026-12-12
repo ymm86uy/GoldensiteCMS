@@ -3,6 +3,7 @@
 $edition=trim(file_get_contents($fixture.'/release-edition.txt'));
 $overlay=['app/Core/StudioBlocks.php','app/Core/CompositionStudio.php','app/Core/ThemeService.php','app/Core/Navigation.php','app/Core/FrontendRuntime.php','app/Controllers/Admin/StudioController.php','app/Controllers/Admin/ThemeController.php','app/Controllers/Admin/PageStudioController.php','views/admin/studio_guided.php','views/admin/partials/studio-blocks.php','views/admin/studio.php','views/admin/page_studio.php','views/admin/published_sections.php','views/frontend/studio-site.php','public/assets/studio/site.css','public/assets/studio/blocks.css','public/assets/admin/studio-blocks.js'];
 $packaged=getenv('GOLDENSITE_TEST_STUDIO_PACKAGED')==='1';
+$overlay[]='views/frontend/partials/studio-sections.php';
 foreach(array_merge($overlay,['public/assets/admin/studio.js','public/assets/admin/studio-guided.js']) as $path) {
     checkInstall($packaged?(is_file($fixture.'/'.$path)&&hash_file('sha256',$root.'/'.$path)===hash_file('sha256',$fixture.'/'.$path)):copy($root.'/'.$path,$fixture.'/'.$path),'Código del Estudio comprobado: '.$path);
 }
@@ -12,8 +13,11 @@ checkInstall($screen['status']===200&&str_contains($body,'Construye a tu manera.
 preg_match('/name="revision" value="([a-f0-9]{64})"/',$screen['body'],$revision);
 $row=App\Core\StudioBlocks::defaults();$row['title']='Bloques nativos de prueba';$row['columns']='3';$row['effect']='scroll-reveal';$row['hover']='lift';$row['cells'][0]['title']='Columna principal';$row['cells'][0]['text']='Contenido propio';$row['cells'][0]['cta']='Contacto';$row['cells'][0]['url']='/contacto';$row['cells'][3]['title']='Columna oculta conservada';
 $row=array_replace($row,['layout'=>'poster','image_ratio'=>'portrait','image_fit'=>'contain','image_focus'=>'top','tempo'=>'gentle']);
+$row['buttons']=[['text'=>'Ver servicios','url'=>'/servicios','style'=>'outline','size'=>'normal','corners'=>'soft'],['text'=>'Contactar','url'=>'/contacto','style'=>'text','size'=>'compact','corners'=>'pill']];
 $design=App\Core\CompositionStudio::defaults();$design['follow_theme']='1';$design['sections']=[];$design['header_sticky']='1';$design['block_rows']=[$row];
 $design=array_replace($design,['hero_layout'=>'immersive','hero_image_ratio'=>'wide','hero_image_fit'=>'contain','hero_image_focus'=>'top','hero_effect'=>'fade','hero_tempo'=>'gentle']);
+$design['buttons']=['header'=>['text'=>'Ver nuestro trabajo','url'=>'/page/proyectos'],'contact'=>['text'=>'Escríbenos','url'=>'/contacto'],'page_projects'=>['text'=>'Explorar proyectos','url'=>'/page/proyectos']];
+$design['hero_buttons']=[['text'=>'Explorar','url'=>'/servicios','style'=>'solid','size'=>'large','corners'=>'square'],['text'=>'Contactar al equipo','url'=>'/contacto','style'=>'outline','size'=>'normal','corners'=>'soft']];
 $form=$design+['csrf_token'=>installCsrf($screen),'revision'=>$revision[1],'editor_mode'=>'blocks','replace_draft'=>'1'];
 checkInstall(installRequest('/admin/ai-builder',$design+['action'=>'preview_guided'])['status']===403,'CSRF de vista previa');
 $r=installRequest('/admin/ai-builder',$form+['action'=>'preview_guided']);$preview=json_decode($r['body'],true);
@@ -30,6 +34,8 @@ $setting=static function(string $key)use($db){$q=$db->prepare('SELECT setting_va
 checkInstall($setting('use_ai_frontend')!=='1','Borrador sin publicación');
 $saved=json_decode($setting('builder_draft_spec'),true);checkInstall($saved['block_rows'][0]['cells'][3]['title']==='Columna oculta conservada','Conservación de columna');
 foreach(array_keys(App\Core\CompositionStudio::HERO_OPTIONS) as $key)checkInstall($saved[$key]===$design[$key],'El borrador conserva el control de portada: '.$key);
+checkInstall($saved['buttons']===$design['buttons'],'El borrador conserva textos y destinos de los botones');
+checkInstall($saved['hero_buttons']===$design['hero_buttons']&&$saved['block_rows'][0]['buttons']===$row['buttons'],'Los grupos de botones conservan sus enlaces y estilos');
 $screen=installRequest('/admin/ai-builder?mode=blocks');preg_match('/name="revision" value="([a-f0-9]{64})"/',$screen['body'],$revision);$form['revision']=$revision[1];$form['csrf_token']=installCsrf($screen);
 checkInstall(installRequest('/admin/ai-builder',$form+['action'=>'publish_guided','current_password'=>$password])['status']===302,'Publicación protegida');
 $home=installRequest('/');checkInstall(str_contains($home['body'],'Bloques nativos de prueba')&&str_contains($home['body'],'data-header-sticky="1"'),'Portada publicada');
@@ -104,4 +110,20 @@ checkInstall((int)$db->query('SELECT COUNT(*) FROM goldensite_pages')->fetchColu
 checkInstall(installRequest('/admin/ai-builder',$afterAuto+['action'=>'autosave_guided'])['status']===409,'La recuperación invalida escrituras pendientes de la versión anterior');
 $screen=installRequest('/admin/ai-builder?mode=blocks');preg_match('/name="revision" value="([a-f0-9]{64})"/',$screen['body'],$revision);$form['revision']=$revision[1];$form['csrf_token']=installCsrf($screen);$form['block_rows'][0]['effect']='unsafe';
 checkInstall(installRequest('/admin/ai-builder',$form+['action'=>'preview_guided'])['status']===422,'Efecto inválido rechazado');
+
+// New button controls share the existing validator and never accept arbitrary slots or protocols.
+$buttonForm=$freshForm($design);
+foreach([['unknown'=>['text'=>'Unknown']],['header'=>['text'=>['invalid']]],['header'=>['url'=>'http://insecure.example/']]] as $badButtons){$invalid=$buttonForm;$invalid['buttons']=$badButtons;checkInstall(installRequest('/admin/ai-builder',$invalid+['action'=>'preview_guided'])['status']===422,'Botón fuera del catálogo o destino inseguro rechazado');}
+$document=json_decode(installRequest('/admin/ai-builder',$buttonForm+['action'=>'preview_guided'])['body'],true)['html']??'';
+checkInstall(str_contains($document,'href="/page/proyectos">Ver nuestro trabajo')&&str_contains($document,'Hablemos de tu proyecto'),'El encabezado y el botón principal se editan por separado');
+$contactDesign=App\Core\CompositionStudio::guided($design);$contactHtml=App\Core\CompositionStudio::sectionContent($contactDesign,'contact',true);checkInstall(str_contains($contactHtml,'href="/contacto">Escríbenos'),'El botón de contacto admite texto y destino propios');
+$projectDesign=$contactDesign;$projectDesign['projects'][0]=['title'=>'Proyecto propio','text'=>'Presentación','image'=>'','image_alt'=>'','url'=>'/proyecto','cta'=>'Ver el resultado'];
+checkInstall(str_contains(App\Core\CompositionStudio::sectionContent($projectDesign,'projects',true),'Ver el resultado'),'El enlace de cada proyecto tiene texto editable');
+
+// Exercise the existing protected uploader, replace the selected asset, then remove its reference.
+$uploads=[];
+foreach([40,180] as $tone){$file=$fixture.'/storage/studio-replacement-'.$tone.'.png';$image=imagecreatetruecolor(12,12);imagefill($image,0,0,imagecolorallocate($image,$tone,80,140));imagepng($image,$file);imagedestroy($image);$response=installRequest('/admin/ai-builder',['csrf_token'=>$buttonForm['csrf_token'],'action'=>'upload_image','studio_image'=>new CURLFile($file,'image/png','studio-image.png')],[],true);$uploaded=json_decode($response['body'],true)['url']??'';checkInstall($response['status']===200&&is_file($fixture.'/public'.$uploaded),'La imagen utiliza la carga protegida existente');$uploads[]=$uploaded;}
+$firstHash=hash_file('sha256',$fixture.'/public'.$uploads[0]);
+foreach([$uploads[0],$uploads[1],''] as $selected){$imageForm=$buttonForm;$imageForm['image']=$selected;$imageForm['image_alt']=$selected===''?'':'Imagen elegida';$response=installRequest('/admin/ai-builder',$imageForm+['action'=>'preview_guided']);$html=json_decode($response['body'],true)['html']??'';checkInstall($response['status']===200&&($selected===''?!str_contains($html,$uploads[1]):str_contains($html,'src="'.$selected.'"')),'La portada permite seleccionar, sustituir y quitar la imagen');}
+checkInstall(hash_file('sha256',$fixture.'/public'.$uploads[0])===$firstHash,'Sustituir una imagen no modifica ni borra el archivo anterior');
 echo "OK: $checks comprobaciones de Estudio por bloques en $edition.\n";

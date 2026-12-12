@@ -9,6 +9,12 @@
   let dragging=null,lastRemoval=null,pickedCell=null;
   const undo=root.querySelector('[data-block-undo-remove]');
   const cancelMove=root.querySelector('[data-block-cancel-cell]');
+  function refreshActions(editor){
+    const row=editor.closest('[data-block-row]'),prefix=row?`block_rows[${rows().indexOf(row)}][buttons]`:editor.dataset.actionPrefix;
+    const items=[...editor.querySelector('[data-action-list]').children];
+    items.forEach((item,index)=>item.querySelectorAll('[data-action-field]').forEach(field=>{field.name=`${prefix}[${index}][${field.dataset.actionField}]`;}));
+    editor.querySelector('[data-action-add]').disabled=items.length>=Number(editor.dataset.actionLimit);
+  }
   function cellAt(rowIndex,cellIndex){
     const row=rows()[rowIndex];
     return row&&Number.isInteger(cellIndex)&&cellIndex>=0&&cellIndex<Number(row.querySelector('[data-block-field="columns"]').value)?row.querySelector(`[data-block-cell="${cellIndex}"]`):null;
@@ -47,6 +53,7 @@
       });
     });
     if (target && [...target.options].some(option => option.value === selectedUpload)) target.value = selectedUpload;
+    form.querySelectorAll('[data-studio-actions]').forEach(refreshActions);
     if(pickedCell&&(!list.contains(pickedCell.row)||!cellAt(rows().indexOf(pickedCell.row),pickedCell.index)))pickedCell=null;
     cancelMove.hidden=!pickedCell;
     list.querySelectorAll('[data-block-pick-cell]').forEach(button=>{const cell=button.closest('[data-block-cell]');button.textContent=pickedCell?(pickedCell.row===button.closest('[data-block-row]')&&pickedCell.index===Number(cell.dataset.blockCell)?'Cancelar selección':'Intercambiar aquí'):'Seleccionar contenido para mover';});
@@ -120,5 +127,13 @@
     rows().forEach(item=>item.classList.remove('is-dragging','is-drop-target'));dragging=null;refresh();message.textContent='Orden de filas actualizado. La publicación continúa siendo manual.';
   });
   list.addEventListener('dragend',()=>{rows().forEach(item=>item.classList.remove('is-dragging','is-drop-target'));dragging=null;});
+  form.addEventListener('click',event=>{
+    const button=event.target.closest('[data-action-add],[data-action-remove]');if(!button)return;
+    const editor=button.closest('[data-studio-actions]'),items=editor.querySelector('[data-action-list]');
+    if(button.hasAttribute('data-action-add')){if(items.children.length>=Number(editor.dataset.actionLimit))return;const next=editor.querySelector('[data-action-template]').content.firstElementChild.cloneNode(true);items.append(next);editor.open=true;next.querySelector('input').focus();}
+    else button.closest('[data-studio-action]').remove();
+    refreshActions(editor);editor.querySelector('[data-action-status]').textContent='Botones actualizados. Guarda el borrador y revisa antes de publicar.';
+    root.querySelector('[name="follow_theme"]').dispatchEvent(new Event('change',{bubbles:true}));
+  });
   refresh(false);
 })();

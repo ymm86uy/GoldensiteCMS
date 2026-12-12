@@ -18,7 +18,9 @@ final class StudioBlocks
         'radius'=>['none'=>'Rectas','soft'=>'Suaves','round'=>'Redondeadas'],
     ];
     public const MAX_ROWS=12;
-    public static function defaults(): array { return ['title'=>'Nueva sección','columns'=>'2','layout'=>'cards','image_ratio'=>'landscape','image_fit'=>'cover','image_focus'=>'center','effect'=>'none','tempo'=>'normal','hover'=>'none','align'=>'left','spacing'=>'normal','radius'=>'soft','cells'=>array_fill(0,4,['title'=>'','text'=>'','image'=>'','alt'=>'','cta'=>'','url'=>''])]; }
+    public const MAX_BUTTONS=20;
+    public const BUTTON_OPTIONS=['style'=>['solid'=>'Relleno','outline'=>'Contorno','text'=>'Solo texto'],'size'=>['normal'=>'Normal','compact'=>'Compacto','large'=>'Grande'],'corners'=>['pill'=>'Redondas','soft'=>'Suaves','square'=>'Rectas']];
+    public static function defaults(): array { return ['title'=>'Nueva sección','columns'=>'2','layout'=>'cards','image_ratio'=>'landscape','image_fit'=>'cover','image_focus'=>'center','effect'=>'none','tempo'=>'normal','hover'=>'none','align'=>'left','spacing'=>'normal','radius'=>'soft','buttons'=>[],'cells'=>array_fill(0,4,['title'=>'','text'=>'','image'=>'','alt'=>'','cta'=>'','url'=>''])]; }
     public static function validate(mixed $rows,bool $complete=false): array
     {
         if(!is_array($rows)||!array_is_list($rows)||count($rows)>self::MAX_ROWS)throw new \InvalidArgumentException('Puedes componer hasta 12 filas de bloques.');
@@ -28,6 +30,7 @@ final class StudioBlocks
             $clean=self::defaults();
             foreach(self::OPTIONS as $key=>$options){$v=$row[$key]??$clean[$key];if(!is_string($v)||!array_key_exists($v,$options))throw new \InvalidArgumentException('Revisa la distribución o los efectos del bloque.');$clean[$key]=$v;}
             $clean['title']=self::text($row['title']??'',180);
+            $clean['buttons']=self::validateButtons($row['buttons']??[],$complete);
             $cells=$row['cells']??[];
             if(!is_array($cells)||!array_is_list($cells)||count($cells)>4)throw new \InvalidArgumentException('Cada fila admite hasta cuatro columnas.');
             foreach($cells as $i=>$cell) {
@@ -47,6 +50,26 @@ final class StudioBlocks
         if(!is_string($value)||strlen($value)>$limit*4||!mb_check_encoding($value,'UTF-8')||mb_strlen($value)>$limit||preg_match('/[<>\x00-\x08\x0b\x0c\x0e-\x1f]/',$value))throw new \InvalidArgumentException('Usa texto sin código en los bloques y respeta el tamaño indicado.');
         return trim($value);
     }
+    public static function validateButtons(mixed $items,bool $complete=false): array
+    {
+        if(!is_array($items)||!array_is_list($items)||count($items)>self::MAX_BUTTONS)throw new \InvalidArgumentException('Cada grupo admite hasta '.self::MAX_BUTTONS.' botones.');
+        $out=[];
+        foreach($items as $item){
+            if(!is_array($item)||array_diff(array_keys($item),['text','url','style','size','corners']))throw new \InvalidArgumentException('Formato de botón inválido.');
+            $button=['text'=>self::text($item['text']??'',80),'url'=>self::text($item['url']??'',255)];
+            foreach(self::BUTTON_OPTIONS as $key=>$options){$value=$item[$key]??array_key_first($options);if(!is_string($value)||!array_key_exists($value,$options))throw new \InvalidArgumentException('Revisa el estilo del botón.');$button[$key]=$value;}
+            if($button['url']!==''&&!Navigation::safeUrl($button['url']))throw new \InvalidArgumentException('Usa una dirección interna o HTTPS en los botones.');
+            if($complete&&($button['text']===''||$button['url']===''))throw new \InvalidArgumentException('Completa el texto y destino de cada botón, o quítalo antes de publicar.');
+            $out[]=$button;
+        }
+        return $out;
+    }
+    public static function renderButtons(array $items): string
+    {
+        $html='';$e=ConsoleView::escape(...);
+        foreach($items as $button){if($button['text']===''||$button['url']==='')continue;$html.='<a class="gs-button gs-action" href="'.$e($button['url']).'" data-action-style="'.$e($button['style']).'" data-action-size="'.$e($button['size']).'" data-action-corners="'.$e($button['corners']).'">'.$e($button['text']).'</a>';}
+        return $html===''?'':'<div class="gs-actions">'.$html.'</div>';
+    }
     public static function render(array $rows): string
     {
         $e=ConsoleView::escape(...);ob_start();
@@ -58,7 +81,7 @@ final class StudioBlocks
         <?php if($cell['title']!==''): ?><h3><?= $e($cell['title']) ?></h3><?php endif; ?>
         <?php if($cell['text']!==''): ?><p><?= nl2br($e($cell['text'])) ?></p><?php endif; ?>
         <?php if($cell['cta']!==''&&$cell['url']!==''): ?><a class="gs-button" href="<?= $e($cell['url']) ?>"><?= $e($cell['cta']) ?></a><?php endif; ?></article>
-        <?php endforeach; ?></div></section>
+        <?php endforeach; ?></div><?= self::renderButtons($row['buttons']) ?></section>
         <?php endforeach;
         return (string)ob_get_clean();
     }

@@ -1,6 +1,12 @@
 <?php
 $blockRows=$g['block_rows']??[];
-$blockRowEditor=static function(array $row,string $index)use($e,$imageSelect):void { $row+=\App\Core\StudioBlocks::defaults(); ?>
+$actionEditor=static function(array $button,string $prefix,string $index)use($e):void { ?>
+<fieldset data-studio-action><legend>Botón</legend><label>Texto<input data-action-field="text" name="<?= $e($prefix) ?>[<?= $index ?>][text]" maxlength="80" value="<?= $e($button['text']??'') ?>"></label><label>Enlace<input data-action-field="url" name="<?= $e($prefix) ?>[<?= $index ?>][url]" maxlength="255" value="<?= $e($button['url']??'') ?>" placeholder="/contacto"></label><div class="nx-field-grid"><?php foreach(\App\Core\StudioBlocks::BUTTON_OPTIONS as $key=>$options): ?><label><?= ['style'=>'Estilo','size'=>'Tamaño','corners'=>'Esquinas'][$key] ?><select data-action-field="<?= $key ?>" name="<?= $e($prefix) ?>[<?= $index ?>][<?= $key ?>]"><?php foreach($options as $value=>$label): ?><option value="<?= $value ?>"<?= ($button[$key]??array_key_first($options))===$value?' selected':'' ?>><?= $label ?></option><?php endforeach ?></select></label><?php endforeach ?></div><button type="button" class="nx-btn small" data-action-remove>Quitar botón</button></fieldset>
+<?php };
+$buttonsEditor=static function(string $prefix,array $buttons)use($e,$actionEditor):void { ?>
+<details data-studio-actions data-action-prefix="<?= $e($prefix) ?>" data-action-limit="<?= \App\Core\StudioBlocks::MAX_BUTTONS ?>"><summary>Botones adicionales y estilos</summary><div class="nx-stack" data-action-list><?php foreach($buttons as $i=>$button)$actionEditor($button,$prefix,(string)$i); ?></div><button type="button" class="nx-btn small" data-action-add>Añadir botón</button><p class="nx-note" data-action-status role="status">Hasta <?= \App\Core\StudioBlocks::MAX_BUTTONS ?> botones por grupo. Los colores siguen el tema; completa texto y enlace antes de publicar.</p><template data-action-template><?php $actionEditor([],$prefix,'__ACTION__'); ?></template></details>
+<?php };
+$blockRowEditor=static function(array $row,string $index)use($e,$imageSelect,$buttonsEditor):void { $row+=\App\Core\StudioBlocks::defaults(); ?>
 <details class="gs-block-editor" data-block-row open><summary><strong data-block-label><?= $e($row['title']?:'Fila de bloques') ?></strong><button type="button" class="nx-btn small gs-block-drag" data-block-drag draggable="true" aria-label="Arrastrar esta fila para cambiar su orden">⠿</button><span aria-hidden="true">＋</span></summary><div class="nx-stack">
 <div class="nx-actions"><button type="button" class="nx-btn small" data-block-move="up">Subir</button><button type="button" class="nx-btn small" data-block-move="down">Bajar</button><button type="button" class="nx-btn small" data-block-copy>Duplicar fila</button><button type="button" class="nx-btn small" data-block-remove>Quitar fila</button></div>
 <label>Nombre de la sección<input data-block-field="title" name="block_rows[<?= $index ?>][title]" maxlength="180" value="<?= $e($row['title']) ?>"></label>
@@ -18,7 +24,7 @@ $blockRowEditor=static function(array $row,string $index)use($e,$imageSelect):vo
 <label>Descripción de la imagen<input data-block-cell-field="alt" name="block_rows[<?= $index ?>][cells][<?= $cellIndex ?>][alt]" maxlength="200" value="<?= $e($cell['alt']) ?>"></label>
 <label>Texto del botón (opcional)<input data-block-cell-field="cta" name="block_rows[<?= $index ?>][cells][<?= $cellIndex ?>][cta]" maxlength="80" value="<?= $e($cell['cta']) ?>"></label>
 <label>Destino del botón<input data-block-cell-field="url" name="block_rows[<?= $index ?>][cells][<?= $cellIndex ?>][url]" maxlength="255" value="<?= $e($cell['url']) ?>" placeholder="/contacto"></label>
-</fieldset><?php endforeach; ?></div></details>
+</fieldset><?php endforeach; ?><?php $buttonsEditor('block_rows['.$index.'][buttons]',$row['buttons']); ?></div></details>
 <?php }; ?>
 <section class="gs-edit-card nx-stack" id="studio-blocks" data-block-workspace>
 <link rel="stylesheet" href="/assets/admin/studio-blocks.css">
