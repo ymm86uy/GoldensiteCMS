@@ -4,6 +4,13 @@ namespace App\Core;
 final class CompositionStudio
 {
     public const SCHEMA='goldensite-site-1';
+    public const HERO_DEFAULTS=['hero_layout'=>'split','hero_image_ratio'=>'original','hero_image_fit'=>'cover','hero_image_focus'=>'center','hero_effect'=>'none','hero_tempo'=>'normal'];
+    public const HERO_OPTIONS=[
+        'hero_layout'=>['split'=>'Texto e imagen a los lados','centered'=>'Editorial centrada','immersive'=>'Imagen envolvente'],
+        'hero_image_ratio'=>['original'=>'Conservar diseño']+StudioBlocks::OPTIONS['image_ratio'],
+        'hero_image_fit'=>StudioBlocks::OPTIONS['image_fit'],'hero_image_focus'=>StudioBlocks::OPTIONS['image_focus'],
+        'hero_effect'=>StudioBlocks::EFFECTS,'hero_tempo'=>StudioBlocks::OPTIONS['tempo'],
+    ];
     public const SECTIONS=[
         'services'=>['label'=>'Servicios','slug'=>'servicios','summary'=>'Presenta lo que ofreces.'],
         'about'=>['label'=>'Nosotros','slug'=>'nosotros','summary'=>'Cuenta la historia de tu negocio.'],
@@ -40,7 +47,7 @@ final class CompositionStudio
             $data[$key.'_title']??=$section['label'];$data[$key.'_text']??='';
         }
         foreach (self::COLLECTIONS as $key=>$collection) $data[$key]=array_fill(0,$collection['limit'],array_fill_keys(array_keys($collection['fields']),''));
-        return $data;
+        return $data+self::HERO_DEFAULTS;
     }
 
     public static function guided(array $input,bool $complete=false): array
@@ -48,6 +55,7 @@ final class CompositionStudio
         if (($input['schema']??null)==='goldensite-owner-frontpage-1' && class_exists(OwnerFrontpage::class)) return OwnerFrontpage::validate($input);
         if (($input['schema']??null)!==self::SCHEMA) throw new \InvalidArgumentException('Formato de composición desconocido.');
         $data=['schema'=>self::SCHEMA];
+        foreach(self::HERO_OPTIONS as $key=>$options){$value=$input[$key]??self::HERO_DEFAULTS[$key];if(!is_string($value)||!array_key_exists($value,$options))throw new \InvalidArgumentException('Revisa la composición y los efectos de la portada.');$data[$key]=$value;}
         foreach(['follow_theme'=>['0','1'],'navigation_source'=>['composition','menus'],'header_layout'=>['spread','center'],'header_sticky'=>['0','1']] as $key=>$allowed){$value=$input[$key]??self::defaults()[$key];if(!is_string($value)||!in_array($value,$allowed,true))throw new \InvalidArgumentException('Revisa el tema y el encabezado de la composición.');$data[$key]=$value;}
         $data['block_rows']=StudioBlocks::validate($input['block_rows']??[],$complete);
         $data['site_mode']=$input['site_mode']??'single';

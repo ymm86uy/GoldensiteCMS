@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+$data+=\App\Core\CompositionStudio::HERO_DEFAULTS;
 $dark=$data['preset']==='consulting';
 $background=$dark?'#111a1b':'#f4f2ec'; $ink=\App\Core\AdminTheme::contrast($background);
 $accentInk=\App\Core\AdminTheme::contrast($data['accent']);
@@ -21,7 +22,7 @@ $type=\App\Core\Typography::style(false,['typography_json'=>json_encode(['font'=
 <?php if (empty($studioPage['hide_heading'])): ?><header class="gs-wrap gs-page-title"><p class="gs-eyebrow"><?= $e($data['name']) ?></p><h1><?= $e($studioPage['title']) ?></h1></header><?php endif ?>
 <div class="gs-page-content"><?= $studioPage['content'] ?></div>
 <?php else: ?>
-<section class="gs-hero gs-wrap"><div class="gs-hero-copy"><p class="gs-eyebrow"><span></span><?= $e($data['eyebrow']) ?></p><h1><?= $e($data['headline']) ?></h1><p class="gs-lead"><?= nl2br($e($data['description'])) ?></p><a class="gs-button" href="<?= $e($data['url']) ?>"><?= $e($data['cta']) ?><span aria-hidden="true">↗</span></a></div>
+<section class="gs-hero gs-wrap" data-hero-layout="<?= $e($data['hero_layout']) ?>" data-hero-image-ratio="<?= $e($data['hero_image_ratio']) ?>" data-hero-image-fit="<?= $e($data['hero_image_fit']) ?>" data-hero-image-focus="<?= $e($data['hero_image_focus']) ?>" data-block-effect="<?= $e($data['hero_effect']) ?>" data-block-tempo="<?= $e($data['hero_tempo']) ?>"><div class="gs-hero-copy"><p class="gs-eyebrow"><span></span><?= $e($data['eyebrow']) ?></p><h1><?= $e($data['headline']) ?></h1><p class="gs-lead"><?= nl2br($e($data['description'])) ?></p><a class="gs-button" href="<?= $e($data['url']) ?>"><?= $e($data['cta']) ?><span aria-hidden="true">↗</span></a></div>
 <div class="gs-hero-art"><?php if ($data['image']!==''): ?><img src="<?= $e($data['image']) ?>" alt="<?= $e($data['image_alt']) ?>" width="1000" height="1200" fetchpriority="high"><?php else: ?><div class="gs-sculpture" aria-hidden="true"><div class="gs-orbit"></div><div class="gs-sphere"></div><span class="gs-art-index">POSIBILIDADES</span><span class="gs-art-note">Ideas que<br>toman forma.</span></div><?php endif ?><span class="gs-art-caption"><?= $e($data['name']) ?> <span aria-hidden="true">↗</span></span></div></section>
 <?php if (($data['site_mode']??'single')==='multipage'): ?>
 <section class="gs-section gs-wrap"><div class="gs-services"><?php foreach ($links as $section=>$url): ?><article><h2><?= $e($data[$section.'_title']) ?></h2><p><?= $e(mb_substr($section==='services'?$data['service_1_text']:($data[$section.'_text']??''),0,180)) ?></p><a class="gs-button" href="<?= $e($url) ?>">Conocer más <span aria-hidden="true">↗</span></a></article><?php endforeach ?></div></section>

@@ -1,7 +1,7 @@
 <?php
 // Source integration on a disposable native installation, not the production website.
 $edition=trim(file_get_contents($fixture.'/release-edition.txt'));
-$overlay=['app/Core/StudioBlocks.php','app/Core/CompositionStudio.php','app/Core/ThemeService.php','app/Core/Navigation.php','app/Core/FrontendRuntime.php','app/Controllers/Admin/StudioController.php','app/Controllers/Admin/ThemeController.php','app/Controllers/Admin/PageStudioController.php','views/admin/studio_guided.php','views/admin/partials/studio-blocks.php','views/admin/studio.php','views/admin/page_studio.php','views/admin/published_sections.php','views/frontend/studio-site.php','public/assets/studio/blocks.css','public/assets/admin/studio-blocks.js'];
+$overlay=['app/Core/StudioBlocks.php','app/Core/CompositionStudio.php','app/Core/ThemeService.php','app/Core/Navigation.php','app/Core/FrontendRuntime.php','app/Controllers/Admin/StudioController.php','app/Controllers/Admin/ThemeController.php','app/Controllers/Admin/PageStudioController.php','views/admin/studio_guided.php','views/admin/partials/studio-blocks.php','views/admin/studio.php','views/admin/page_studio.php','views/admin/published_sections.php','views/frontend/studio-site.php','public/assets/studio/site.css','public/assets/studio/blocks.css','public/assets/admin/studio-blocks.js'];
 $packaged=getenv('GOLDENSITE_TEST_STUDIO_PACKAGED')==='1';
 foreach(array_merge($overlay,['public/assets/admin/studio.js','public/assets/admin/studio-guided.js']) as $path) {
     checkInstall($packaged?(is_file($fixture.'/'.$path)&&hash_file('sha256',$root.'/'.$path)===hash_file('sha256',$fixture.'/'.$path)):copy($root.'/'.$path,$fixture.'/'.$path),'Código del Estudio comprobado: '.$path);
@@ -13,18 +13,23 @@ preg_match('/name="revision" value="([a-f0-9]{64})"/',$screen['body'],$revision)
 $row=App\Core\StudioBlocks::defaults();$row['title']='Bloques nativos de prueba';$row['columns']='3';$row['effect']='scroll-reveal';$row['hover']='lift';$row['cells'][0]['title']='Columna principal';$row['cells'][0]['text']='Contenido propio';$row['cells'][0]['cta']='Contacto';$row['cells'][0]['url']='/contacto';$row['cells'][3]['title']='Columna oculta conservada';
 $row=array_replace($row,['layout'=>'poster','image_ratio'=>'portrait','image_fit'=>'contain','image_focus'=>'top','tempo'=>'gentle']);
 $design=App\Core\CompositionStudio::defaults();$design['follow_theme']='1';$design['sections']=[];$design['header_sticky']='1';$design['block_rows']=[$row];
+$design=array_replace($design,['hero_layout'=>'immersive','hero_image_ratio'=>'wide','hero_image_fit'=>'contain','hero_image_focus'=>'top','hero_effect'=>'fade','hero_tempo'=>'gentle']);
 $form=$design+['csrf_token'=>installCsrf($screen),'revision'=>$revision[1],'editor_mode'=>'blocks','replace_draft'=>'1'];
 checkInstall(installRequest('/admin/ai-builder',$design+['action'=>'preview_guided'])['status']===403,'CSRF de vista previa');
 $r=installRequest('/admin/ai-builder',$form+['action'=>'preview_guided']);$preview=json_decode($r['body'],true);
 checkInstall($r['status']===200&&str_contains($preview['html']??'','--block-columns:3'),'Vista previa de columnas');
 checkInstall(str_contains($preview['html'],'data-block-effect="scroll-reveal"')&&str_contains($preview['html'],'prefers-reduced-motion'),'Efectos y movimiento reducido');
 checkInstall(str_contains($preview['html'],'data-block-layout="poster"')&&str_contains($preview['html'],'data-block-image-ratio="portrait"')&&str_contains($preview['html'],'data-block-tempo="gentle"'),'Composición visual en la vista previa nativa');
+foreach(App\Core\CompositionStudio::HERO_OPTIONS['hero_layout'] as $layout=>$label){$candidate=$form;$candidate['hero_layout']=$layout;$result=installRequest('/admin/ai-builder',$candidate+['action'=>'preview_guided']);$document=json_decode($result['body'],true)['html']??'';checkInstall($result['status']===200&&str_contains($document,'data-hero-layout="'.$layout.'"')&&substr_count($document,'class="gs-hero-copy"')===1,'Cada variante conserva una única portada y su contenido');}
+$legacyHero=array_diff_key($form,App\Core\CompositionStudio::HERO_DEFAULTS);$legacyResponse=installRequest('/admin/ai-builder',$legacyHero+['action'=>'preview_guided']);checkInstall($legacyResponse['status']===200&&str_contains(json_decode($legacyResponse['body'],true)['html']??'','data-hero-layout="split"'),'Las composiciones anteriores conservan la portada a los lados');
+foreach(array_keys(App\Core\CompositionStudio::HERO_OPTIONS) as $key){$candidate=$form;$candidate[$key]='unsupported-value';checkInstall(installRequest('/admin/ai-builder',$candidate+['action'=>'preview_guided'])['status']===422,'Controles de portada limitados al catálogo: '.$key);}
 $invalidVisual=$form;$invalidVisual['block_rows'][0]['layout']='unsupported-layout';
 checkInstall(installRequest('/admin/ai-builder',$invalidVisual+['action'=>'preview_guided'])['status']===422,'Rechazo de controles visuales fuera del catálogo');
 checkInstall(installRequest('/admin/ai-builder',$form+['action'=>'save_guided'])['status']===302,'Guardado nativo');
 $setting=static function(string $key)use($db){$q=$db->prepare('SELECT setting_value FROM settings WHERE setting_key=?');$q->execute([$key]);return $q->fetchColumn();};
 checkInstall($setting('use_ai_frontend')!=='1','Borrador sin publicación');
 $saved=json_decode($setting('builder_draft_spec'),true);checkInstall($saved['block_rows'][0]['cells'][3]['title']==='Columna oculta conservada','Conservación de columna');
+foreach(array_keys(App\Core\CompositionStudio::HERO_OPTIONS) as $key)checkInstall($saved[$key]===$design[$key],'El borrador conserva el control de portada: '.$key);
 $screen=installRequest('/admin/ai-builder?mode=blocks');preg_match('/name="revision" value="([a-f0-9]{64})"/',$screen['body'],$revision);$form['revision']=$revision[1];$form['csrf_token']=installCsrf($screen);
 checkInstall(installRequest('/admin/ai-builder',$form+['action'=>'publish_guided','current_password'=>$password])['status']===302,'Publicación protegida');
 $home=installRequest('/');checkInstall(str_contains($home['body'],'Bloques nativos de prueba')&&str_contains($home['body'],'data-header-sticky="1"'),'Portada publicada');
