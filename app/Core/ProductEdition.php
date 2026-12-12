@@ -12,6 +12,7 @@ final class ProductEdition
     public static function ownerOnlyPath(string $path): bool
     {
         $path = strtolower($path);
+        if (in_array($path,['app/controllers/admin/deploycontroller.php','app/core/deploymanager.php','views/admin/deploy.php'],true)) return true;
         if (str_starts_with($path,'modules/goldensiteownerassistant/')) return true;
         if (str_starts_with($path,'public/assets/yade/')) return true;
         if (preg_match('~^(?:app/core/ownerfrontpage\.php$|views/frontend/owner-site/|views/frontend/module_catalog\.php$|public/assets/owner-site/|public/assets/admin/owner-frontpage\.(?:js|css)$)~D',$path)) return true;

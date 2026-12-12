@@ -1,6 +1,8 @@
 # GoldenSiteCMS Comercial
 
-Código de GoldenSiteCMS Comercial 1.0.51, con las mejoras acumuladas de esta edición.
+Edición Comercial 1.0.53.
+
+CMS nativo para crear sitios mediante páginas, bloques, temas y módulos integrados. La edición y versión instaladas se muestran en el panel.
 
 ## Requisitos
 
