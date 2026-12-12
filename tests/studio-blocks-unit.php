@@ -14,4 +14,8 @@ foreach(['columns'=>'99','effect'=>'url(evil)','hover'=>[],'align'=>'right;displ
 foreach([['title'=>'<script>'],['cells'=>[['url'=>'javascript:alert(1)']]],['cells'=>[['text'=>str_repeat('a',1501)]]],['unknown'=>'field']] as $bad){try{StudioBlocks::validate([array_replace(StudioBlocks::defaults(),$bad)]);throw new LogicException('Contenido no validado');}catch(InvalidArgumentException){$check(true);}}
 try{StudioBlocks::validate(array_fill(0,13,StudioBlocks::defaults()));throw new LogicException('Límite ignorado');}catch(InvalidArgumentException){$check(true);}
 $check(StudioBlocks::validate([])===[]);
+$legacy=StudioBlocks::defaults();foreach(['layout','image_ratio','image_fit','image_focus','tempo'] as $key)unset($legacy[$key]);
+$check(StudioBlocks::validate([$legacy])[0]===StudioBlocks::defaults());
+foreach(['layout'=>'poster','image_ratio'=>'portrait','image_fit'=>'contain','image_focus'=>'top','tempo'=>'gentle'] as $key=>$value){$candidate=StudioBlocks::defaults();$candidate[$key]=$value;$validated=StudioBlocks::validate([$candidate],true);$check($validated[0][$key]===$value);$check(str_contains(StudioBlocks::render($validated),'data-block-'.str_replace('_','-',$key).'="'.$value.'"'));}
+foreach(['layout','image_ratio','image_fit','image_focus','tempo'] as $key){foreach(['url(javascript:evil)',[],"\" onclick=evil"] as $bad){$candidate=StudioBlocks::defaults();$candidate[$key]=$bad;try{StudioBlocks::validate([$candidate]);throw new LogicException('Control visual sin validar');}catch(InvalidArgumentException){$check(true);}}}
 echo "OK: $checks comprobaciones de distribución, seguridad y conservación de columnas.\n";

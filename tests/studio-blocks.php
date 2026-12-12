@@ -11,12 +11,16 @@ $screen=installRequest('/admin/ai-builder?mode=blocks');$body=html_entity_decode
 checkInstall($screen['status']===200&&str_contains($body,'Construye a tu manera.'),'Entrada de bloques disponible');
 preg_match('/name="revision" value="([a-f0-9]{64})"/',$screen['body'],$revision);
 $row=App\Core\StudioBlocks::defaults();$row['title']='Bloques nativos de prueba';$row['columns']='3';$row['effect']='scroll-reveal';$row['hover']='lift';$row['cells'][0]['title']='Columna principal';$row['cells'][0]['text']='Contenido propio';$row['cells'][0]['cta']='Contacto';$row['cells'][0]['url']='/contacto';$row['cells'][3]['title']='Columna oculta conservada';
+$row=array_replace($row,['layout'=>'poster','image_ratio'=>'portrait','image_fit'=>'contain','image_focus'=>'top','tempo'=>'gentle']);
 $design=App\Core\CompositionStudio::defaults();$design['follow_theme']='1';$design['sections']=[];$design['header_sticky']='1';$design['block_rows']=[$row];
 $form=$design+['csrf_token'=>installCsrf($screen),'revision'=>$revision[1],'editor_mode'=>'blocks','replace_draft'=>'1'];
 checkInstall(installRequest('/admin/ai-builder',$design+['action'=>'preview_guided'])['status']===403,'CSRF de vista previa');
 $r=installRequest('/admin/ai-builder',$form+['action'=>'preview_guided']);$preview=json_decode($r['body'],true);
 checkInstall($r['status']===200&&str_contains($preview['html']??'','--block-columns:3'),'Vista previa de columnas');
 checkInstall(str_contains($preview['html'],'data-block-effect="scroll-reveal"')&&str_contains($preview['html'],'prefers-reduced-motion'),'Efectos y movimiento reducido');
+checkInstall(str_contains($preview['html'],'data-block-layout="poster"')&&str_contains($preview['html'],'data-block-image-ratio="portrait"')&&str_contains($preview['html'],'data-block-tempo="gentle"'),'Composición visual en la vista previa nativa');
+$invalidVisual=$form;$invalidVisual['block_rows'][0]['layout']='unsupported-layout';
+checkInstall(installRequest('/admin/ai-builder',$invalidVisual+['action'=>'preview_guided'])['status']===422,'Rechazo de controles visuales fuera del catálogo');
 checkInstall(installRequest('/admin/ai-builder',$form+['action'=>'save_guided'])['status']===302,'Guardado nativo');
 $setting=static function(string $key)use($db){$q=$db->prepare('SELECT setting_value FROM settings WHERE setting_key=?');$q->execute([$key]);return $q->fetchColumn();};
 checkInstall($setting('use_ai_frontend')!=='1','Borrador sin publicación');
