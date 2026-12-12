@@ -21,8 +21,7 @@
         "maxmind-db/reader": "^1.13"
     },
     "scripts": {
-        "audit:source": "@php tools/audit.php",
-        "test": "@php tests/run.php"
+        "audit:source": "@php tools/audit.php"
     },
     "autoload": {
         "classmap": [

@@ -13,7 +13,6 @@ final class ModuleGate
     {
         $id=match(true) {
             preg_match('~^/(?:blog(?:/|$)|api/blog/)~',$path)===1=>'blog',
-            (in_array($path,['/sitemap.xml','/sitemap-core.xml','/robots.txt'],true)||str_starts_with($path,'/sitemap-library/'))=>'sitemap',
             str_starts_with($path,'/forms/')=>'form-builder',
             default=>null,
         };

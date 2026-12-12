@@ -28,8 +28,9 @@ final class PublicRuntime
                     if ($extraHead!=='' && ($position=stripos($body,'</head>'))!==false) $body=substr_replace($body,$extraHead,$position,0);
                     if ($extraFooter!=='' && ($position=strripos($body,'</body>'))!==false) $body=substr_replace($body,$extraFooter,$position,0);
                 }
-                if ($status === 200 && FrontendEngine::isModuleActive('native-metrics')) AnalyticsTracker::track();
+                if ($status === 200 && ($_SERVER['REQUEST_METHOD']??'GET')==='GET' && FrontendEngine::isModuleActive('native-metrics')) AnalyticsTracker::track();
                 if ($status === 200 && FrontendEngine::isModuleActive('seo-analytics') && ($head = stripos($body, '</head>')) !== false) $body = substr_replace($body, SeoTrackerEngine::renderHeadTags(), $head, 0);
+                if ($status === 200) $body=SeoTrackerEngine::decorateCanonical($body,$_SERVER['REQUEST_URI']??$path);
                 if ($status === 404 && FrontendEngine::isModuleActive('monitor-redirects') && RateLimiter::consume('404-log:' . ($_SERVER['REMOTE_ADDR'] ?? ''), 30, 60)) {
                     Database::getInstance()->execute("INSERT INTO goldensite_404_logs (url, ip_address, user_agent) VALUES (?, '', '')", [substr($path, 0, 255)]);
                 }

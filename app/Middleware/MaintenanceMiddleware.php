@@ -27,7 +27,7 @@ class MaintenanceMiddleware
 
         // 3. Excepciones de rutas para permitir el inicio de sesión del administrador
         $uri = \App\Core\AdminPath::normalize(parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH));
-        $allowedRoutes = ['/login', '/login/2fa', '/login/enterprise', '/account/security', '/logout', '/registro', '/register', \Modules\GoldensiteGdprBanner\GdprModule::POLICY];
+        $allowedRoutes = ['/robots.txt', '/login', '/login/2fa', '/login/enterprise', '/account/security', '/logout', '/registro', '/register', \Modules\GoldensiteGdprBanner\GdprModule::POLICY];
 
         if (in_array($uri, $allowedRoutes) || ($uri==='/admin'||str_starts_with($uri, '/admin/'))) {
             return;

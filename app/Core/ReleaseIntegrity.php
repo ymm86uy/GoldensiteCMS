@@ -112,7 +112,12 @@ final class ReleaseIntegrity
         foreach (['app','config','modules','plugins','public','routes','tools','views'] as $scope) {
             $directory=$root.'/'.$scope;
             if (!is_dir($directory) || is_link($directory)) continue;
-            $iterator=new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($directory,\FilesystemIterator::SKIP_DOTS));
+            $entries=new \RecursiveDirectoryIterator($directory,\FilesystemIterator::SKIP_DOTS);
+            $filtered=new \RecursiveCallbackFilterIterator($entries,static function(\SplFileInfo $entry)use($root):bool{
+                $relative=str_replace('\\','/',substr($entry->getPathname(),strlen(rtrim($root,'/\\'))+1));
+                return !$entry->isLink()&&!preg_match('~^public/(?:uploads|cache|downloads|updates|assets/site-icons)(?:/|$)~i',$relative);
+            });
+            $iterator=new \RecursiveIteratorIterator($filtered);
             foreach ($iterator as $file) {
                 if (!$file->isFile() || $file->isLink() || strtolower($file->getExtension())!=='php') continue;
                 $path=str_replace('\\','/',substr($file->getPathname(),strlen(rtrim($root,'/\\'))+1));

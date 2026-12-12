@@ -61,6 +61,14 @@ class Router
         // Inspección del Firewall previa a cualquier enrutamiento
         \App\Middleware\WafMiddleware::inspect();
 
+        if(($target=SeoTrackerEngine::redirectTarget($_SERVER))!==null){header('Location: '.$target,true,308);return;}
+
+        if(strtoupper($method)==='HEAD'){
+            // Match the existing GET route and keep identical headers, without a body.
+            ob_start(static fn(string $body): string=>'');
+            $method='GET';
+        }
+
         $parsedUrl = parse_url($uri, PHP_URL_PATH);
         $parsedUrl = AdminPath::normalize((string)$parsedUrl);
         if (ProductEdition::current()==='commercial' && ($parsedUrl==='/admin/owner' || str_starts_with($parsedUrl,'/admin/owner/')

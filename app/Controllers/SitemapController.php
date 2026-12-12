@@ -2,17 +2,15 @@
 namespace App\Controllers;
 
 use App\Core\Database;
-use App\Core\Environment;
 use App\Core\Settings;
 
 class SitemapController
 {
     private function baseUrl(): string
     {
-        $fallback = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https://' : 'http://') . ($_SERVER['HTTP_HOST'] ?? 'localhost');
-        $url = Environment::get('APP_URL', Settings::get('site_url', $fallback));
-        if (!filter_var($url, FILTER_VALIDATE_URL) || !in_array(parse_url($url, PHP_URL_SCHEME), ['http', 'https'], true)) $url = $fallback;
-        return rtrim($url, '/');
+        $url=\App\Core\SeoTrackerEngine::baseUrl();
+        if($url===null)throw new \RuntimeException('Configura la URL pública del sitio antes de generar su sitemap.');
+        return $url;
     }
 
     public function xml(): void
@@ -54,9 +52,10 @@ class SitemapController
     {
         $base = $this->baseUrl();
         $urls = [$base . '/', $base . '/blog', $base . '/faq', $base . '/contacto'];
+        if(\App\Core\ProductEdition::current()==='owner')$urls[]=$base.'/modulos';
         $db = Database::getInstance();
         foreach (['goldensite_pages', 'goldensite_posts', 'posts'] as $table) {
-            $condition = $table === 'goldensite_pages' ? ' AND is_published = 1' : '';
+            $condition = $table === 'goldensite_pages' ? ' AND is_published = 1' : ($table==='posts'?" AND NOT EXISTS (SELECT 1 FROM goldensite_posts canonical WHERE canonical.slug=posts.slug)":'');
             foreach ($db->fetchAll("SELECT slug FROM $table WHERE status = 'published'$condition") as $row) $urls[] = $base . ($table === 'goldensite_pages' ? '/page/' : '/blog/') . rawurlencode($row['slug']);
         }
         return $this->encode($urls);
@@ -76,8 +75,16 @@ class SitemapController
         header('Content-Type: text/plain; charset=utf-8');
         $setting = Database::getInstance()->fetch("SELECT setting_value FROM goldensite_sitemap_settings WHERE setting_key = 'robots_content'");
         $robots = trim($setting['setting_value'] ?? '') ?: "User-agent: *\nDisallow: /admin/\nDisallow: /api/\nDisallow: /login\nAllow: /";
+        $robots=str_replace(['\\r\\n','\\n','\\r'],["\n","\n","\n"],$robots);
         $robots = str_replace('Sitemap: http://localhost:8000/sitemap.xml', 'Sitemap: ' . $this->baseUrl() . '/sitemap.xml', $robots);
-        if (!preg_match('/^Sitemap:/mi', $robots)) $robots .= "\n\nSitemap: " . $this->baseUrl() . '/sitemap.xml';
+        // The generated CMS sitemap always uses the same configured origin as canonical links.
+        $primary=parse_url($this->baseUrl(),PHP_URL_HOST);$bare=str_starts_with($primary,'www.')?substr($primary,4):$primary;
+        $robots=preg_replace_callback('~^Sitemap:[ \t]*(https?://[^\r\n]+)[ \t]*$~mi',static function(array $m)use($bare):string{
+            $url=parse_url(trim($m[1]));$host=strtolower($url['host']??'');
+            return ($url['path']??'')==='/sitemap.xml'&&in_array($host,[$bare,'www.'.$bare,'localhost','127.0.0.1','[::1]'],true)?'':$m[0];
+        },$robots);
+        $robots=rtrim($robots)."\n\nSitemap: ".$this->baseUrl().'/sitemap.xml';
+        if(\App\Core\AdminPath::base()!=='/admin'&&!str_contains($robots,'Disallow: '.\App\Core\AdminPath::base().'/'))$robots.="\n\nUser-agent: *\nDisallow: ".\App\Core\AdminPath::base().'/';
         echo $robots . "\n";
         exit;
     }

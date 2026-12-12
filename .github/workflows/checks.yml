@@ -38,6 +38,8 @@ jobs:
       - run: php tools/verify-source.php
       - run: php tools/audit.php
       - run: php tests/run.php
+      - run: php tests/seo-unit.php
+      - run: php tests/stickers.php
       - name: Comprobar migraciones y respaldo consistente
         env:
           DB_HOST: 127.0.0.1
