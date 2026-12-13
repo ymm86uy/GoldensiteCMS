@@ -40,7 +40,7 @@
     <div><p class="nx-mkt-kicker"><?= $e($product['category']) ?> · <?= $e($product['store_name']) ?></p><h2><?= $e($product['title']) ?></h2><p class="nx-mkt-price">USD <?= $e($product['price']) ?></p>
     <?php if (!empty($product['description'])): ?><p class="nx-mkt-description"><?= $e($product['description']) ?></p><?php endif; ?>
     <?php if ($product['status']==='published' && (int)$product['stock']>0 && (float)$product['price']>0): ?>
-        <p><?= (int)$product['stock'] ?> disponibles · Reserva sin pago en línea</p>
+        <p><?= (int)$product['stock'] ?> disponibles · <?= $paymentConfig['provider']==='disabled'?'Reserva sin pago en línea':'Reserva y pago desde tu cuenta' ?></p>
         <?php if ($buyer): ?><form method="post" action="/marketplace" class="nx-mkt-inline">
             <input type="hidden" name="csrf_token" value="<?= $e($csrfToken) ?>"><input type="hidden" name="request_token" value="<?= $e($requestToken) ?>"><input type="hidden" name="product_id" value="<?= (int)$product['id'] ?>">
             <label>Cantidad<input name="quantity" type="number" min="1" max="<?= min(20,(int)$product['stock']) ?>" value="1" required></label><button class="nx-mkt-button" name="action" value="reserve">Reservar unidades</button>

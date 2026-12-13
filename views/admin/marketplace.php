@@ -154,7 +154,7 @@
         <p>Las transferencias utilizan el trabajador de tareas de módulos ya existente. Última ejecución registrada: <?= (int)\App\Core\Settings::get('module_worker_seen','0')>0?$e(date('Y-m-d H:i',(int)\App\Core\Settings::get('module_worker_seen'))):'pendiente de comprobar' ?>. Configura su ejecución periódica antes de activar pagos reales.</p>
     </section>
     <section class="nx-mkt-panel" id="mkt-comision"><h2>Comisión del Marketplace</h2>
-        <p>Define el porcentaje del administrador para la futura liquidación al vendedor.</p>
+        <p>Define el porcentaje del administrador para la liquidación al vendedor.</p>
         <form method="post" action="<?= $e($base) ?>" class="nx-mkt-form">
             <input type="hidden" name="csrf_token" value="<?= $e($csrfToken) ?>">
             <label>Comisión (%)<input type="number" name="commission_percent" min="0" max="100" step="0.01" required value="<?= $e($commissionRate) ?>"></label>
