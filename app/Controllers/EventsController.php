@@ -76,7 +76,7 @@ final class EventsController
         ob_start();
         require dirname(__DIR__,2).'/views/frontend/events.php';
         $content = ob_get_clean();
-        require dirname(__DIR__,2).'/views/layouts/main.php';
+        \App\Core\View::publicPage($siteTitle,$content);
     }
 
     private function create(Database $db): void

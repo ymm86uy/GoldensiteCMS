@@ -3,12 +3,12 @@ namespace App\Core;
 
 final class LicenseService
 {
-    public static function field(array $data, string $key, int $max = 150): string
+    public static function field(array $data, string $key, int $max = 150, bool $multiline = false): string
     {
         $value = $data[$key] ?? '';
         if (!is_string($value)) throw new \InvalidArgumentException('Campo inválido: ' . $key);
         if (!str_ends_with($key, 'password')) $value = trim($value);
-        if (strlen($value) > $max || preg_match('/[\x00-\x1f]/', $value)) throw new \InvalidArgumentException('Campo inválido: ' . $key);
+        if (strlen($value) > $max || ($multiline && !mb_check_encoding($value, 'UTF-8')) || preg_match($multiline ? '/[\x00-\x08\x0b\x0c\x0e-\x1f]/' : '/[\x00-\x1f]/', $value)) throw new \InvalidArgumentException('Campo inválido: ' . $key);
         return $value;
     }
     public static function audit(string $event, string $id): void

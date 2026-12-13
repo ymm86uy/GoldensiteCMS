@@ -72,7 +72,7 @@ class PageStudioController
             }
             elseif (in_array($action,['create','save','publish_recovery'],true)) { $db->getConnection()->beginTransaction();
                 if ($action==='publish_recovery' && $id<1) throw new \InvalidArgumentException('Selecciona el documento original antes de publicar la recuperación.');
-                $title=ConsoleView::field($_POST,'title',255); $slug=ConsoleView::field($_POST,'slug',200); $content=ConsoleView::field($_POST,'content',1048576); $metaTitle=ConsoleView::field($_POST,'meta_title',255); $metaDescription=ConsoleView::field($_POST,'meta_description',2000); $state=ConsoleView::field($_POST,'status',20)?:'published';
+                $title=ConsoleView::field($_POST,'title',255); $slug=ConsoleView::field($_POST,'slug',200); $content=ConsoleView::field($_POST,'content',1048576,true); $metaTitle=ConsoleView::field($_POST,'meta_title',255); $metaDescription=ConsoleView::field($_POST,'meta_description',2000); $state=ConsoleView::field($_POST,'status',20)?:'published';
                 if (!\App\Core\IdentityAccess::superuser()) $content=\App\Core\CmsMigration::clean($content);
                 if ($slug==='') $slug=strtolower(trim(preg_replace('/[^a-z0-9]+/i','-',iconv('UTF-8','ASCII//TRANSLIT//IGNORE',$title)?:''),'-'));
                 if ($title===''||preg_match('/[<>]/',$title.$metaTitle.$metaDescription)||!preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/D',$slug)||!in_array($state,['draft','published'],true)) throw new \InvalidArgumentException('Revisa título, dirección y estado de publicación.');

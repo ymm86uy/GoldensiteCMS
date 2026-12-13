@@ -16,6 +16,14 @@ function verify(bool $condition, string $message): void {
     $checks++;
     if (!$condition) throw new RuntimeException($message);
 }
+$multilineField="Uno\nDos\r\n\tTres";
+verify(App\Core\ConsoleView::field(['content'=>$multilineField],'content',32,true)===$multilineField,'Contenido editorial multilínea explícito');
+$rejected=false;try{App\Core\ConsoleView::field(['title'=>$multilineField],'title',32);}catch(InvalidArgumentException){$rejected=true;}
+verify($rejected,'Los campos de una línea siguen rechazando saltos');
+foreach(["uno\0dos","uno\x0bdos","uno\xffdos",['not'=>'text'],str_repeat('x',33)] as $invalidField){
+    $rejected=false;try{App\Core\ConsoleView::field(['content'=>$invalidField],'content',32,true);}catch(InvalidArgumentException){$rejected=true;}
+    verify($rejected,'Contenido multilínea rechaza tipos, controles, codificación o tamaño inválidos');
+}
 $root = dirname(__DIR__);
 $directory = $root . '/storage/tests-' . bin2hex(random_bytes(5));
 mkdir($directory, 0700, true);

@@ -7,7 +7,8 @@ $csrf=installCsrf(installRequest('/admin/pages'));
 $db->exec("INSERT INTO goldensite_active_modules(module_id,is_active) VALUES ('blog',1) ON DUPLICATE KEY UPDATE is_active=1");
 checkInstall(installRequest('/admin/pages',['csrf_token'=>$csrf,'action'=>'create','title'=>'Audit public page','slug'=>'audit-public-page','content'=>'<p>Published audit page content</p>','status'=>'published'])['status']===302,'No se guarda la página de prueba.');
 checkInstall(installRequest('/admin/posts',['csrf_token'=>$csrf,'action'=>'create','title'=>'Audit public article','slug'=>'audit-public-article','content'=>'<p>Published audit article content</p>','status'=>'published'])['status']===302,'No se guarda el artículo de prueba.');
-$paths=['/contacto','/faq','/blog','/blog/audit-public-article','/page/audit-public-page'];
+foreach(['booking','academy','events'] as $moduleId)checkInstall(installRequest('/admin/plugins',['csrf_token'=>$csrf,'action_toggle_module'=>1,'module_id'=>$moduleId,'toggle_state'=>1])['status']===200,'No se activa el módulo público '.$moduleId);
+$paths=['/contacto','/faq','/blog','/blog/audit-public-article','/page/audit-public-page','/forms/studio-contact','/reservas','/academia','/eventos'];
 if ($owner) $paths=array_merge($paths,['/modulos','/extension-catalog/']);
 // Every shipped traditional palette renders the real public routes, not just its preview.
 foreach(App\Core\ThemeCatalog::all() as $theme) {

@@ -172,7 +172,7 @@ final class AcademyController
         ob_start();
         require dirname(__DIR__,2).'/views/frontend/academy.php';
         $content = ob_get_clean();
-        require dirname(__DIR__,2).'/views/layouts/main.php';
+        \App\Core\View::publicPage($siteTitle,$content);
     }
 
     private static function id(string $key): int

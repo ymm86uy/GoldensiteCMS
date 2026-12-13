@@ -95,7 +95,7 @@ final class BookingController
         ob_start();
         require dirname(__DIR__,2).'/views/frontend/booking.php';
         $content = ob_get_clean();
-        require dirname(__DIR__,2).'/views/layouts/main.php';
+        \App\Core\View::publicPage($siteTitle,$content);
     }
 
     private static function id(string $key): int
