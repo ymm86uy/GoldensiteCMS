@@ -10,6 +10,16 @@ function fixtureIntegrity(string $code): array {
     if (proc_close($process)!==0) throw new RuntimeException('Prueba de integridad: '.$err);
     return json_decode($out,true,12,JSON_THROW_ON_ERROR);
 }
+// The CI archive is a current source snapshot, not an officially signed release.
+// Reuse native signing and manifest readers with a key kept only in this fixture.
+if (getenv('GOLDENSITE_TEST_INTEGRITY_REPACKED')==='1') {
+    $integrityTestKey=installFixtureLicenses([]);
+    $integrityTestManifest=App\Core\ReleaseIntegrity::archiveManifest($package);
+    foreach($integrityTestManifest['files'] as $relative=>&$hash)$hash=hash_file('sha256',$fixture.'/'.$relative);
+    unset($hash);
+    file_put_contents($fixture.'/'.App\Core\ReleaseIntegrity::REFERENCE,App\Core\LicenseCode::sign($integrityTestManifest,$integrityTestKey,'NFXRI1'));
+    unset($integrityTestKey);
+}
 checkInstall(installRequest('/login',['csrf_token'=>installCsrf(installRequest('/login')),'email'=>'owner@example.test','password'=>$password])['status']===302,'No se pudo acceder a la prueba de integridad.');
 $dashboard=installRequest('/admin/dashboard');
 checkInstall($dashboard['status']===200 && str_contains(html_entity_decode($dashboard['body'],ENT_QUOTES|ENT_HTML5,'UTF-8'),'Integridad de la instalación'),'Falta la vista de integridad.');
@@ -21,8 +31,7 @@ fixtureIntegrity('App\Core\RateLimiter::clear("release-integrity:1"); App\Core\R
 $post=installRequest('/admin/dashboard',['csrf_token'=>$csrf,'action'=>'check_integrity','current_password'=>$password]);
 checkInstall($post['status']===302,'No se ejecutó la comprobación autenticada.');
 $result=fixtureIntegrity('echo json_encode(App\Core\ReleaseIntegrity::status());');
-$repacked=getenv('GOLDENSITE_TEST_INTEGRITY_REPACKED')==='1';
-checkInstall(($result['state']==='matching' || ($repacked && $result['state']==='differences')) && $result['checked']>500 && $result['skipped']===0,'La instalación oficial no coincide con su referencia firmada.');
+checkInstall($result['state']==='matching' && $result['checked']>500 && $result['skipped']===0,'La instalación oficial no coincide con su referencia firmada.');
 checkInstall(installRequest('/admin/dashboard',['csrf_token'=>$csrf,'action'=>'check_integrity','current_password'=>$password])['status']===422,'No se aplica el límite de frecuencia.');
 $path=$fixture.'/views/cookie-policy.php'; $original=file_get_contents($path);
 try {

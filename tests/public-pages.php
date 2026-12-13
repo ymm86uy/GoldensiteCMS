@@ -1,8 +1,8 @@
 <?php
 // Only the isolated installer harness includes this file. No production requests.
 $owner=trim(file_get_contents($fixture.'/release-edition.txt'))==='owner';
-if ($owner) require __DIR__.'/owner-frontpage.php';
-else require __DIR__.'/studio-guided.php';
+if ($owner) throw new RuntimeException('Esta suite pertenece a Comercial.');
+require __DIR__.'/studio-guided.php';
 $csrf=installCsrf(installRequest('/admin/pages'));
 $db->exec("INSERT INTO goldensite_active_modules(module_id,is_active) VALUES ('blog',1) ON DUPLICATE KEY UPDATE is_active=1");
 checkInstall(installRequest('/admin/pages',['csrf_token'=>$csrf,'action'=>'create','title'=>'Audit public page','slug'=>'audit-public-page','content'=>'<p>Published audit page content</p>','status'=>'published'])['status']===302,'No se guarda la página de prueba.');

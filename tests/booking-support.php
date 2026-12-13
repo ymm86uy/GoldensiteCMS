@@ -1,0 +1,28 @@
+<?php
+$bookingCookie = $cookie;
+$bookingCsrf = installCsrf(installRequest('/admin/booking'));
+$bookingAdmin = static fn(array $form) => installRequest('/admin/booking',['csrf_token'=>$bookingCsrf]+$form);
+checkInstall($bookingAdmin(['action'=>'professional','name'=>'Profesional de prueba'])['status']===303,'La agenda no registra profesionales.');
+$professionalId = (int)$db->query("SELECT id FROM goldensite_booking_professionals WHERE name='Profesional de prueba'")->fetchColumn();
+$bookingZone = new DateTimeZone('America/Montevideo');
+$bookingStart = (new DateTimeImmutable('tomorrow 12:00',$bookingZone));
+$bookingTime = ['action'=>'slot','professional'=>$professionalId,'service'=>'Consulta de prueba','start'=>$bookingStart->format('Y-m-d\TH:i'),'end'=>$bookingStart->modify('+30 minutes')->format('Y-m-d\TH:i')];
+checkInstall($bookingAdmin($bookingTime)['status']===303 && $bookingAdmin($bookingTime)['status']===422,'La agenda permite solapamientos o no publica horarios.');
+$slotId = (int)$db->query('SELECT MAX(id) FROM goldensite_booking_availability')->fetchColumn();
+$cookie = $members['bob']['cookie'];
+$reserve = ['csrf_token'=>installCsrf(installRequest('/reservas')),'action'=>'reserve','slot'=>$slotId,'phone'=>'099 000 001'];
+checkInstall(installRequest('/reservas',$reserve)['status']===303 && installRequest('/reservas',$reserve)['status']===422,'El horario no se reserva o admite una reserva duplicada.');
+$appointmentId = (int)$db->query('SELECT appointment_id FROM goldensite_booking_availability WHERE id='.$slotId)->fetchColumn();
+$cookie = $members['carol']['cookie'];
+checkInstall(installRequest('/reservas',['csrf_token'=>installCsrf(installRequest('/mi-cuenta')),'action'=>'cancel','appointment'=>$appointmentId])['status']===422,'Otra cuenta puede cancelar una cita ajena.');
+$cookie = $members['bob']['cookie'];
+checkInstall(installRequest('/reservas',['csrf_token'=>$reserve['csrf_token'],'action'=>'cancel','appointment'=>$appointmentId])['status']===303 && !$db->query('SELECT appointment_id FROM goldensite_booking_availability WHERE id='.$slotId)->fetchColumn(),'Cancelar no libera la disponibilidad.');
+$cookie = $bookingCookie;
+$db->exec("INSERT INTO goldensite_messages (name,email,subject,message) VALUES ('Prueba de soporte','support@example.test','Ticket de prueba','Consulta interna')");
+$ticket = (int)$db->lastInsertId();
+$desk = installRequest('/admin/support-desk?id='.$ticket);
+checkInstall($desk['status']===200 && str_contains($desk['body'],'ticket_priority'),'No se integra el seguimiento en el buzón.');
+checkInstall(installRequest('/admin/support-desk?id='.$ticket,['csrf_token'=>installCsrf($desk),'action'=>'ticket','message_id'=>$ticket,'ticket_state'=>'working','ticket_priority'=>'high','ticket_assignee'=>$admin[0]['id'],'ticket_note'=>'Seguimiento interno'])['status']===302,'No se guarda el seguimiento.');
+checkInstall($db->query('SELECT note FROM goldensite_ticket_history WHERE message_id='.$ticket)->fetchColumn()==='Seguimiento interno' && str_contains(installRequest('/admin/messages?id='.$ticket)['body'],'Seguimiento interno'),'El historial no conserva la nota interna.');
+$db->prepare('DELETE FROM goldensite_ticket_history WHERE message_id=?')->execute([$ticket]);
+$db->prepare('DELETE FROM goldensite_messages WHERE id=?')->execute([$ticket]);

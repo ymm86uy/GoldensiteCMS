@@ -13,6 +13,7 @@ $fixture = $root . '/storage/install-test-' . bin2hex(random_bytes(5));
 mkdir($fixture, 0700, true);
 $zip = new ZipArchive();
 if ($zip->open($package) !== true) throw new RuntimeException('Paquete inválido.');
+if (trim((string)$zip->getFromName('release-edition.txt'))!=='commercial') throw new RuntimeException('Este ejecutor solo admite la edición Comercial.');
 for ($i = 0; $i < $zip->numFiles; $i++) {
     $name = $zip->getNameIndex($i);
     if (str_contains($name, '..') || str_contains($name, '\\') || str_starts_with($name, '/') || str_contains($name, ':')) throw new RuntimeException('Ruta ZIP no permitida.');
@@ -55,6 +56,17 @@ function installRequest(string $path, array|string|null $form = null, array $hea
 function installCsrf(array $response): string {
     if (!preg_match('/name="csrf_token"\s+value="([a-f0-9]+)"/', $response['body'], $match)) throw new RuntimeException('No hay token en la respuesta HTTP ' . $response['status']);
     return $match[1];
+}
+function installFixtureLicenses(array $ids): string {
+    global $fixture,$password;
+    $options=['private_key_type'=>OPENSSL_KEYTYPE_EC,'curve_name'=>'prime256v1'];
+    if(is_file($config=dirname(PHP_BINARY).'/extras/ssl/openssl.cnf'))$options['config']=$config;
+    $key=openssl_pkey_new($options);if(!$key||!openssl_pkey_export($key,$private,null,$options))throw new RuntimeException('No se pudo preparar la identidad de ensayo.');
+    file_put_contents($fixture.'/config/license-public.pem',openssl_pkey_get_details($key)['key']);
+    $policy=$fixture.'/config/catalog-policy.nfx';
+    if(is_file($policy)){$parts=explode('.',trim(file_get_contents($policy)));$claims=json_decode(base64_decode(strtr($parts[1],'-_','+/')),true,32,JSON_THROW_ON_ERROR);file_put_contents($policy,App\Core\LicenseCode::sign($claims,$private,'NFXC1'));}
+    foreach($ids as $id){$code=App\Core\LicenseCode::sign(['v'=>1,'id'=>bin2hex(random_bytes(16)),'m'=>$id,'d'=>'127.0.0.1','iat'=>time(),'exp'=>time()+3600],$private);$screen=installRequest('/admin/plugins');checkInstall(installRequest('/admin/plugins',['csrf_token'=>installCsrf($screen),'action_save_license'=>1,'module_id'=>$id,'license_key'=>$code])['status']===200,'Licencia temporal para '.$id);}
+    return $private;
 }
 try {
     $reviewZip = new ZipArchive(); $reviewZip->open($package);
@@ -170,6 +182,14 @@ try {
         else $db->prepare("UPDATE goldensite_module_offers SET tier=? WHERE module_id='release-backup'")->execute([$previousTier]);
         installRequest('/logout',['csrf_token'=>$token]);
     }
+    if (getenv('GOLDENSITE_TEST_BUSINESS')==='1' || getenv('GOLDENSITE_TEST_ENTERPRISE')==='1' || getenv('GOLDENSITE_TEST_FORUM_ONLY')==='1' || getenv('GOLDENSITE_TEST_SOCIAL_ONLY')==='1') {
+        checkInstall(installRequest('/login',['csrf_token'=>installCsrf(installRequest('/login')),'email'=>'owner@example.test','password'=>$password])['status']===302,'Acceso administrativo de la suite');
+        if(getenv('GOLDENSITE_TEST_FORUM_ONLY')==='1')require __DIR__.'/forum.php';
+        elseif(getenv('GOLDENSITE_TEST_SOCIAL_ONLY')==='1')require __DIR__.'/social-network.php';
+        elseif(getenv('GOLDENSITE_TEST_ENTERPRISE')==='1'){installFixtureLicenses(['sso']);require __DIR__.'/enterprise-sso.php';}
+        else{require __DIR__.'/business-members.php';require __DIR__.'/booking-support.php';require __DIR__.'/academy-events-s3.php';}
+        echo "OK: $checks comprobaciones de la suite aislada.\n";return;
+    }
     if (getenv('GOLDENSITE_TEST_MARKETPLACE')==='1') {
         require __DIR__.'/marketplace-local.php';
         echo "OK: $checks comprobaciones de Marketplace e instalación aislada.\n";
@@ -208,15 +228,6 @@ try {
     }
     if (getenv('GOLDENSITE_TEST_CONTACT_THEME')==='1') {
         require __DIR__.'/contact-theme.php';
-        return;
-    }
-    if (getenv('GOLDENSITE_TEST_OWNER_THEME')==='1') {
-        require __DIR__.'/owner-theme-inheritance.php';
-        return;
-    }
-    if (getenv('GOLDENSITE_TEST_OWNER_FRONTPAGE')==='1') {
-        require __DIR__.'/owner-frontpage.php';
-        echo "OK: $checks comprobaciones de instalación y portada Owner.\n";
         return;
     }
     if (getenv('GOLDENSITE_TEST_STUDIO_AUTOSAVE')==='1') {
@@ -275,10 +286,6 @@ try {
     }
     if (getenv('GOLDENSITE_FORUM_CHANNEL_PACKAGE')) {
         require __DIR__.'/forum-channel.php';
-        return;
-    }
-    if (getenv('GOLDENSITE_TEST_COMMERCIAL_PUBLICATION')) {
-        require __DIR__.'/commercial-publication.php';
         return;
     }
     if (getenv('GOLDENSITE_TEST_SECURITY_AUDIT')==='1') {
@@ -387,95 +394,5 @@ PHP);
         echo "OK: $checks comprobaciones de instalación comercial.\n";
         return;
     }
-    require __DIR__ . '/owner.php';
-    require __DIR__ . '/joomla-online.php';
-    require __DIR__ . '/modules.php';
-    require __DIR__ . '/wordpress-wxr.php';
-    require __DIR__ . '/console.php';
-    require __DIR__ . '/expansion.php';
-    require __DIR__ . '/module-review.php';
-    require __DIR__ . '/module-professional.php';
-    require __DIR__ . '/dating-downloads.php';
-    require __DIR__ . '/marketplace.php';
-    require __DIR__ . '/enterprise-sso.php';
-    require __DIR__ . '/booking-support.php';
-    require __DIR__ . '/academy-events-s3.php';
-    preg_match_all("/^    '([a-z-]+)' => /m", file_get_contents($fixture . '/routes/modules.php'), $moduleMatches);
-    $moduleFailures = [];
-    foreach ($moduleMatches[1] as $module) {
-        $response = installRequest('/admin/' . $module);
-        $checks++;
-        if (!in_array($response['status'], [200, 302, 403], true)) $moduleFailures[] = $module . ': HTTP ' . $response['status'];
-    }
-    checkInstall(!$moduleFailures, 'Errores al abrir módulos: ' . implode(', ', $moduleFailures) . '. Registro: ' . $log);
-    $csrf = installCsrf(installRequest('/admin/pages'));
-    $studioForm = installRequest('/admin/ai-builder?mode=advanced');
-    preg_match('/name="revision" value="([a-f0-9]{64})"/',$studioForm['body'],$studioRevision);
-    checkInstall(isset($studioRevision[1]),'El estudio no presenta control de versión del borrador.');
-    $studioGenerated = ['csrf_token'=>$csrf,'action'=>'generate','revision'=>$studioRevision[1],'name'=>'Goldensite Fixture',
-        'headline'=>'Portada con varias líneas','description'=>"Primera línea\nSegunda línea",'cta'=>'Contacto','url'=>'/contacto',
-        'template'=>'theme','benefits'=>"Claridad\nEficiencia"];
-    checkInstall(installRequest('/admin/ai-builder?mode=advanced',$studioGenerated)['status']===302,'El estudio no genera un borrador con texto multilínea.');
-    checkInstall(installRequest('/admin/ai-builder?mode=advanced',$studioGenerated)['status']===422,'Una revisión obsoleta sobrescribe el borrador.');
-    $studioPreview = installRequest('/admin/ai-builder?mode=advanced')['body'];
-    checkInstall(str_contains(html_entity_decode($studioPreview,ENT_QUOTES,'UTF-8'),'Segunda línea'),'El borrador no conserva la descripción multilínea.');
-    checkInstall(preg_match('/<iframe\b[^>]*\bsandbox\b/i',$studioPreview)===1 && !str_contains(html_entity_decode(installRequest('/')['body'],ENT_QUOTES,'UTF-8'),'Portada con varias líneas'),'La vista previa no está aislada o el borrador aparece en producción.');
-    $pageSlug = 'installed-page-test';
-    installRequest('/admin/pages', ['csrf_token' => $csrf, 'action' => 'create', 'title' => 'Created page', 'slug' => $pageSlug, 'content' => '<p>Published page marker</p>', 'status' => 'published']);
-    checkInstall(str_contains(installRequest('/page/' . $pageSlug)['body'], 'Published page marker'), 'La página guardada no aparece publicada.');
-    installRequest('/admin/posts', ['csrf_token' => $csrf, 'action' => 'create', 'title' => 'Published article marker', 'slug' => 'installed-article', 'content' => '<p>Published article content</p>', 'status' => 'published']);
-    checkInstall(str_contains(installRequest('/blog')['body'], 'Published article marker'), 'El artículo del panel no aparece en el blog.');
-    checkInstall(str_contains(installRequest('/blog/installed-article')['body'], 'Published article content'), 'El artículo guardado no se puede abrir.');
-    $sitemap = installRequest('/sitemap.xml');
-    checkInstall($sitemap['status'] === 200 && str_contains($sitemap['body'], '/blog/installed-article'), 'El mapa del sitio no incluye el contenido publicado.');
-    installRequest('/admin/sitemap', ['csrf_token' => $csrf, 'action_save_sitemap' => 1, 'robots_content' => "User-agent: *\nDisallow: /private-test/"]);
-    $robots = installRequest('/robots.txt');
-    checkInstall($robots['status'] === 200 && str_contains($robots['body'], '/private-test/') && str_contains($robots['body'], $fixtureOrigin.'/sitemap.xml'), 'robots.txt no respeta los ajustes o el dominio de la instalación.');
-    installRequest('/admin/settings', ['csrf_token' => $csrf, 'site_title' => 'Changed site title']);
-    checkInstall($db->query("SELECT setting_value FROM settings WHERE setting_key = 'site_title'")->fetchColumn() === 'Changed site title', 'Los ajustes no se guardaron.');
-    $backup = installRequest('/admin/settings?action=export_db', ['csrf_token' => $csrf]);
-    checkInstall($backup['status'] === 200 && str_contains($backup['headers'], 'application/sql') && str_contains($backup['body'], 'CREATE TABLE'), 'El botón de exportación no devuelve un respaldo SQL.');
-    installRequest('/admin/ai-builder', ['csrf_token' => $csrf, 'action' => 'publish_layout', 'current_password' => $password, 'html_code' => '<!doctype html><html><head><title>Installed Layout</title></head><body><h1>Installed layout marker</h1></body></html>', 'business_type' => 'generic', 'app_name' => 'InstalledApp']);
-    checkInstall(str_contains(installRequest('/')['body'], 'Installed layout marker'), 'El diseño publicado no se muestra en la portada.');
-    installRequest('/admin/ai-builder', ['csrf_token' => $csrf, 'action' => 'disable_ai_frontend','current_password'=>$password]);
-    checkInstall(!str_contains(installRequest('/')['body'], 'Installed layout marker'), 'Desactivar el diseño no restaura la portada base.');
-    $search = json_decode(installRequest('/api/search?q=Published')['body'], true);
-    checkInstall(($search['success'] ?? false) && count($search['data'] ?? []) >= 1, 'La búsqueda pública no encuentra el contenido publicado.');
-    $blogApi = json_decode(installRequest('/api/blog/posts')['body'], true);
-    checkInstall(($blogApi['success'] ?? false) && in_array('installed-article',array_column($blogApi['posts']??[],'slug'),true), 'La paginación del blog no usa los artículos publicados.');
-    $contact = installRequest('/contacto');
-    checkInstall($contact['status'] === 200, 'El formulario de contacto no abre.');
-    $contactNonce=''; preg_match('/name="contact_nonce" value="([a-f0-9]+)"/', $contact['body'], $contactNonceMatch); $contactNonce=$contactNonceMatch[1]??'';
-    $contact = installRequest('/contacto', ['contact_nonce'=>$contactNonce,'contact_consent'=>'1','csrf_token' => installCsrf($contact), 'name' => 'Install test visitor', 'email' => 'visitor@example.test', 'subject' => 'Install test message', 'message' => 'Contact request persisted in the test database.']);
-    checkInstall($contact['status'] === 303 && (int) $db->query('SELECT COUNT(*) FROM goldensite_messages')->fetchColumn() === 1, 'El contacto no llega al panel de mensajes.');
-    installRequest('/admin/gallery/save', ['csrf_token' => $csrf, 'title' => 'Installed gallery', 'images' => ["https://example.test/first.png\nhttps://example.test/second.png"], 'layout_type' => 'masonry', 'animation_fx' => 'zoom-fade']);
-    $images = json_decode($db->query('SELECT images_json FROM goldensite_galleries ORDER BY id DESC LIMIT 1')->fetchColumn(), true);
-    checkInstall(count($images) === 2, 'La galería no guarda las imágenes introducidas en líneas separadas.');
-    $galleryId = $db->query('SELECT id FROM goldensite_galleries ORDER BY id DESC LIMIT 1')->fetchColumn();
-    installRequest('/admin/pages', ['csrf_token' => $csrf, 'action' => 'create', 'title' => 'Gallery page', 'slug' => 'installed-gallery', 'content' => '[goldensite_gallery id="' . $galleryId . '"]', 'status' => 'published']);
-    checkInstall(str_contains(installRequest('/page/installed-gallery')['body'], 'data-image="https://example.test/first.png"'), 'La galería activada con licencia no aparece en el sitio público.');
-    installRequest('/admin/plugins', ['csrf_token' => $csrf, 'action_toggle_module' => 1, 'module_id' => 'gdpr-banner', 'toggle_state' => 1]);
-    checkInstall(str_contains(installRequest('/')['body'], 'id="goldensite-gdpr-banner"'), 'Activar el aviso de cookies no lo muestra en la web.');
-    $newPassword = 'Updated_' . bin2hex(random_bytes(12));
-    $changed = installRequest('/admin/users/reset-password', ['csrf_token' => $csrf, 'user_id' => $admin[0]['id'], 'current_password' => $password, 'new_password' => $newPassword]);
-    checkInstall($changed['status'] === 302 && str_contains($changed['headers'], 'Location: /login'), 'Cambiar la contraseña propia no cierra la sesión correctamente.');
-    $login = installRequest('/login');
-    checkInstall(str_contains($login['body'], 'Contraseña actualizada'), 'El cambio de contraseña no muestra confirmación.');
-    $login = installRequest('/login', ['csrf_token' => installCsrf($login), 'email' => 'owner@example.test', 'password' => $newPassword]);
-    checkInstall($login['status'] === 302 && str_contains($login['headers'], 'Location: /admin'), 'La nueva contraseña del panel no permite volver a entrar.');
-    $csrf = installCsrf(installRequest('/admin/pages'));
-    installRequest('/admin/settings', ['csrf_token' => $csrf, 'maintenance_mode' => '1']);
-    installRequest('/logout', ['csrf_token' => $csrf]);
-    checkInstall(installRequest('/')['status'] === 503, 'El modo mantenimiento no protege el acceso público.');
-    $login = installRequest('/login');
-    checkInstall($login['status'] === 200, 'Mantenimiento impide entrar al administrador.');
-    installRequest('/login', ['csrf_token' => installCsrf($login), 'email' => 'owner@example.test', 'password' => $newPassword]);
-    $csrf = installCsrf(installRequest('/admin/pages'));
-    installRequest('/admin/settings', ['csrf_token' => $csrf, 'maintenance_mode' => '0']);
-    installRequest('/logout', ['csrf_token' => $csrf]);
-    checkInstall(installRequest('/')['status'] === 200, 'No se puede desactivar el mantenimiento desde el panel.');
-    checkInstall(!preg_match('/PHP (?:Warning|Fatal error)|PDOException|Deprecated:/', file_get_contents($log)), 'Hay errores o avisos en el registro de la instalación de prueba: ' . $log);
-    echo "OK: $checks comprobaciones de instalación nueva desde el ZIP, permisos y acceso administrador.\n";
+    throw new RuntimeException('Este ejecutor pertenece a Comercial; usa las pruebas de Owner en su repositorio.');
 } finally { proc_terminate($server); proc_close($server); }
-
-

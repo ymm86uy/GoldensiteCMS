@@ -6,7 +6,11 @@ if (!is_dir($fixture) || !is_file($fixture.'/.env')) throw new RuntimeException(
 require $fixture.'/vendor/autoload.php';
 use App\Core\{Database,Environment,Settings,MarketplaceReservations,MarketplacePayments,MarketplaceSettlements,ModuleJobs,StripeCheckout};
 Environment::load($fixture.'/.env');
-if (Environment::get('DB_HOST')!=='127.0.0.1' || Environment::get('DB_PORT')!=='23392' || !preg_match('/^goldensite_test_marketplace_[a-f0-9]{8}$/D',Environment::get('DB_NAME'))) throw new RuntimeException('Only disposable QA database');
+$expectedDatabase=getenv('GOLDENSITE_TEST_DB');
+if (Environment::get('DB_HOST')!=='127.0.0.1' || !is_string($expectedDatabase)
+    || !preg_match('/^goldensite_test_[a-z0-9_]+$/D',$expectedDatabase)
+    || !hash_equals($expectedDatabase,Environment::get('DB_NAME'))
+    || !filter_var(Environment::get('DB_PORT'),FILTER_VALIDATE_INT,['options'=>['min_range'=>1024,'max_range'=>65535]])) throw new RuntimeException('Only the isolated installer test database is permitted');
 $db=Database::getInstance();$pdo=$db->getConnection();$checks=0;
 $check=static function(bool $ok,string $label)use(&$checks){$checks++;if(!$ok)throw new RuntimeException($label);};
 $buyer=(int)$db->fetch("SELECT id FROM users WHERE email='owner@example.test'")['id'];

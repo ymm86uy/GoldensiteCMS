@@ -13,7 +13,7 @@ const source=row(0),target=row(1),rows=[source,target];
 const message={},undo={},cancel={},follow={dispatchEvent:event=>notifications.push(event.type)};
 const list={querySelectorAll:selector=>selector.startsWith(':scope')?rows:[],addEventListener:()=>{},contains:item=>rows.includes(item)};
 const root={querySelector:selector=>({'[data-block-rows]':list,'template':{},'[data-block-message]':message,'[data-block-undo-remove]':undo,'[data-block-cancel-cell]':cancel,'[name="follow_theme"]':follow}[selector]),addEventListener:(name,fn)=>events['root:'+name]=fn};
-const document={querySelector:selector=>selector==='[data-guided-studio]'?{querySelector:()=>root}:null,addEventListener:(name,fn)=>events[name]=fn,dispatchEvent:event=>notifications.push(event.type),createElement:()=>({})};
+const document={querySelector:selector=>selector==='[data-guided-studio]'?{querySelector:()=>root,querySelectorAll:()=>[],addEventListener:(name,fn)=>events['form:'+name]=fn}:null,addEventListener:(name,fn)=>events[name]=fn,dispatchEvent:event=>notifications.push(event.type),createElement:()=>({})};
 vm.runInNewContext(fs.readFileSync('public/assets/admin/studio-blocks.js','utf8'),{document,Event:class{constructor(type){this.type=type}},CustomEvent:class{constructor(type){this.type=type}}});
 const values=cell=>Object.fromEntries(cell.inputs.map(input=>[input.name.match(/\[([a-z_]+)\]$/)[1],input.value]));
 function set(cell,data){for(const input of cell.inputs){const key=input.name.match(/\[([a-z_]+)\]$/)[1],value=data[key]||'';if(input.tagName==='SELECT')input.options.push({value});input.value=value;}}
