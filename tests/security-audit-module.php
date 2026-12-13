@@ -54,6 +54,18 @@ if(in_array(false,$auditChecks,true)) {
 checkInstall(!in_array(false,$auditChecks,true),'Falló el informe de auditoría: '.json_encode($auditChecks,JSON_THROW_ON_ERROR));
 checkInstall(installRequest($auditRoute,['csrf_token'=>installCsrf($page)])['status']===429,'La frecuencia de auditoría no quedó limitada.');
 $store=new Modules\GoldensiteSecurityAudit\AuditHistory($db);
+$budgetRoot=$fixture.'/storage/audit-budget-fixture';
+mkdir($budgetRoot,0700);mkdir($budgetRoot.'/public',0700);
+try {
+    for($n=0;$n<160;$n++)file_put_contents($budgetRoot.'/public/finding-'.$n.'.bak','PRIVATE_AUDIT_BUDGET_FIXTURE');
+    $bounded=(new Modules\GoldensiteSecurityAudit\SecurityScanner($db,$budgetRoot,'http://127.0.0.1'))->scan();
+    checkInstall(count($bounded['findings'])<=150&&$bounded['coverage']['files']===false,'La auditoría no mantiene su límite ni revela cobertura parcial.');
+    checkInstall($bounded['coverage']['accounts']===true&&in_array('Administrador sin segundo factor',array_column($bounded['findings'],'title'),true),'Una lista extensa de archivos oculta riesgos de cuentas.');
+    checkInstall(!str_contains(json_encode($bounded),'PRIVATE_AUDIT_BUDGET_FIXTURE'),'La prueba de límites expone contenido privado.');
+} finally {
+    foreach(glob($budgetRoot.'/public/*.bak')?:[] as $budgetFile)unlink($budgetFile);
+    rmdir($budgetRoot.'/public');rmdir($budgetRoot);
+}
 $entries=$store->recent();
 checkInstall(count($entries)===1 && $entries[0]['cms_version']===trim(file_get_contents($fixture.'/release-version.txt')),'No se guardó la versión de la auditoría.');
 $firstId=(int)$entries[0]['id'];

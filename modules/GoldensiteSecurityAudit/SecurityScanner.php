@@ -14,12 +14,13 @@ final class SecurityScanner
     private array $limits=[];
     private string $area='files';
     private array $coverage=[];
+    private array $findingCounts=[];
 
     public function __construct(private readonly PDO $db, private readonly string $root, private readonly string $siteUrl) {}
 
     public function scan(): array
     {
-        $this->findings=$this->limits=[];
+        $this->findings=$this->limits=$this->findingCounts=[];
         $this->coverage=array_fill_keys(['files','integrity','runtime','accounts','headers'],true);
         $checks=[
             'Archivos e integridad'=>$this->files(...),
@@ -45,13 +46,15 @@ final class SecurityScanner
 
     private function add(string $severity,string $title,string $location,string $risk,string $fix,bool $observed=true): void
     {
-        if (count($this->findings)>=150) {
+        // Reserve capacity for every area so file findings cannot hide account risks.
+        if (($this->findingCounts[$this->area]??0)>=30) {
             $this->coverage[$this->area]=false;
-            $message='Se alcanzó el límite de 150 hallazgos. Repite la auditoría tras revisar los resultados.';
+            $message='Se alcanzó el límite de 30 hallazgos en el área '.$this->area.'. Repite la auditoría tras revisar los resultados.';
             if (!in_array($message,$this->limits,true)) $this->limits[]=$message;
             return;
         }
         $this->findings[]=compact('severity','title','location','risk','fix','observed')+['area'=>$this->area];
+        $this->findingCounts[$this->area]=($this->findingCounts[$this->area]??0)+1;
     }
 
     private function files(): void
