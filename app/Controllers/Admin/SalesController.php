@@ -1,165 +1,56 @@
 <?php
-
+declare(strict_types=1);
 namespace App\Controllers\Admin;
-
-use App\Core\Auth;
-use App\Core\Csrf;
-use App\Core\Database;
-
+use App\Core\{AdminPath,AssetLibrary,Auth,CartPricing,CommerceCatalog,CompositionStudio,ConsoleView,Database,LicenseEngine,Money,RequestGuard,Uploader};
 class SalesController
 {
     public function index(): void
     {
-        Auth::requireAdmin();
-        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') \App\Core\RequestGuard::csrf();
-
-        if (session_status() === PHP_SESSION_NONE) session_start();
-
-        $db = Database::getInstance()->getConnection();
-
-        // Actualizar estado de una orden desde el backend
-        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            if (!Csrf::validate($_POST['csrf_token'] ?? '')) {
-                $_SESSION['sales_status'] = ['type' => 'danger', 'msg' => 'Token CSRF inválido.'];
-                header('Location: /admin/sales');
-                exit;
-            }
-
-            $orderId   = (int)($_POST['order_id'] ?? 0);
-            $newStatus = trim($_POST['status'] ?? 'completed');
-
-            if ($orderId > 0 && in_array($newStatus, ['completed', 'pending', 'cancelled'], true)) {
-                try {
-                    $stmt = $db->prepare("UPDATE orders SET status = :status WHERE id = :id");
-                    $stmt->execute(['status' => $newStatus, 'id' => $orderId]);
-                    $_SESSION['sales_status'] = ['type' => 'success', 'msg' => "Estado de la Orden #{$orderId} actualizado a '{$newStatus}'."];
-                } catch (\Throwable $e) {
-                    $_SESSION['sales_status'] = ['type' => 'danger', 'msg' => 'Error al actualizar el estado de la orden.'];
-                }
-            }
-
-            header('Location: /admin/sales');
-            exit;
+        Auth::requireAdmin();$base=AdminPath::url('/admin/commerce');
+        if(!LicenseEngine::isLicenseActive('commerce-sales')){http_response_code(403);ConsoleView::render('commerce',['restricted'=>true],'Commerce & Sales');return;}
+        $db=Database::getInstance()->getConnection();$error='';$notice=$_SESSION['commerce_admin_notice']??'';unset($_SESSION['commerce_admin_notice']);
+        if($_SERVER['REQUEST_METHOD']==='POST'){
+            RequestGuard::post();
+            try{
+                $action=ConsoleView::field($_POST,'action',30);
+                if($action==='import_legacy')$notice=CommerceCatalog::importLegacy($db).' productos anteriores importados como borrador. Los originales se conservan.';
+                elseif($action==='save_product'){$this->saveProduct($db);$notice='Producto guardado.';}
+                elseif($action==='resolve_order'||($action===''&&isset($_POST['order_id']))){CartPricing::resolveOrder($db,(int)($_POST['order_id']??0),ConsoleView::field($_POST,'status',20));$notice='Pedido actualizado.';}
+                else throw new \InvalidArgumentException('Operación no disponible.');
+                ConsoleView::audit('commerce_'.$action);$_SESSION['commerce_admin_notice']=$notice;header('Location: '.$base,true,303);return;
+            }catch(\InvalidArgumentException $exception){$error=$exception->getMessage();http_response_code(422);}
+            catch(\Throwable $exception){if($db->inTransaction())$db->rollBack();error_log('Commerce administration failed: '.$exception->getMessage());$error='No se pudo completar la operación. Revisa el registro del servidor.';http_response_code(500);}
         }
-
-        $orders = [];
-        $totalRevenue = 0.0;
-
-        try {
-            $db->exec("CREATE TABLE IF NOT EXISTS orders (
-                id INT AUTO_INCREMENT PRIMARY KEY,
-                customer_name VARCHAR(150) NOT NULL,
-                customer_email VARCHAR(150) NOT NULL,
-                total DECIMAL(10,2) NOT NULL,
-                status VARCHAR(20) DEFAULT 'completed',
-                created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
-
-            $stmt = $db->query("SELECT * FROM orders ORDER BY id DESC");
-            $orders = $stmt->fetchAll(\PDO::FETCH_ASSOC);
-
-            foreach ($orders as $o) {
-                if (($o['status'] ?? '') === 'completed') {
-                    $totalRevenue += (float)$o['total'];
-                }
-            }
-        } catch (\Throwable $e) {}
-
-        $status = $_SESSION['sales_status'] ?? null;
-        unset($_SESSION['sales_status']);
-
-        $csrfToken = Csrf::generate();
-        $title     = "Ventas & Catálogo - GoldenSiteCMS";
-
-        ob_start();
-        ?>
-        <div class="container-fluid" style="padding: 1rem 0; color: #fff;">
-            <div style="margin-bottom: 2rem; display: flex; align-items: center; justify-content: space-between;">
-                <div>
-                    <h1 style="font-size: 1.75rem; font-weight: bold; color: #fff; margin-bottom: 0.25rem;">
-                        🛍️ Gestión de Ventas & Órdenes
-                    </h1>
-                    <p style="color: #94a3b8; font-size: 0.95rem;">Panel de control comercial del motor Goldensite Commerce Engine.</p>
-                </div>
-                <div style="background: #0f172a; border: 1px solid #334155; padding: 0.75rem 1.25rem; border-radius: 10px; text-align: right;">
-                    <span style="color: #94a3b8; font-size: 0.75rem; display: block; uppercase;">Ingresos Totales (Completados)</span>
-                    <strong style="color: #38bdf8; font-size: 1.25rem;">$<?= number_format($totalRevenue, 2) ?></strong>
-                </div>
-            </div>
-
-            <?php if (!empty($status)): ?>
-                <div style="background: <?= $status['type'] === 'success' ? '#15803d' : '#b91c1c' ?>; color: #fff; padding: 1rem; border-radius: 8px; margin-bottom: 1.5rem; font-weight: bold;">
-                    <?= $status['type'] === 'success' ? '✅' : '⚠️' ?> <?= htmlspecialchars($status['msg']) ?>
-                </div>
-            <?php endif; ?>
-
-            <div style="background: #1e293b; border-radius: 12px; border: 1px solid #334155; padding: 1.5rem;">
-                <div style="overflow-x: auto;">
-                    <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.9rem;">
-                        <thead>
-                            <tr style="border-bottom: 1px solid #334155; color: #94a3b8; font-size: 0.8rem; text-transform: uppercase;">
-                                <th style="padding: 0.75rem;">ID Orden / Fecha</th>
-                                <th style="padding: 0.75rem;">Cliente</th>
-                                <th style="padding: 0.75rem;">Monto Total</th>
-                                <th style="padding: 0.75rem;">Estado</th>
-                                <th style="padding: 0.75rem; text-align: right;">Cambiar Estado</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <?php if (empty($orders)): ?>
-                                <tr>
-                                    <td colspan="5" style="padding: 2rem; text-align: center; color: #94a3b8;">No se han registrado transacciones aún.</td>
-                                </tr>
-                            <?php else: ?>
-                                <?php foreach ($orders as $ord): 
-                                    $st = $ord['status'] ?? 'completed';
-                                ?>
-                                    <tr style="border-bottom: 1px solid #334155;">
-                                        <td style="padding: 0.75rem; color: #94a3b8; font-size: 0.8rem;">
-                                            <strong>#<?= (int)$ord['id'] ?></strong>
-                                            <div style="color: #64748b; font-size: 0.75rem;"><?= htmlspecialchars($ord['created_at']) ?></div>
-                                        </td>
-                                        <td style="padding: 0.75rem;">
-                                            <strong style="color: #fff; font-size: 0.9rem;"><?= htmlspecialchars($ord['customer_name']) ?></strong>
-                                            <div style="color: #38bdf8; font-size: 0.8rem;"><?= htmlspecialchars($ord['customer_email']) ?></div>
-                                        </td>
-                                        <td style="padding: 0.75rem;">
-                                            <strong style="color: #38bdf8; font-size: 1rem;">$<?= number_format((float)$ord['total'], 2) ?></strong>
-                                        </td>
-                                        <td style="padding: 0.75rem;">
-                                            <?php if ($st === 'completed'): ?>
-                                                <span style="background: #15803d; color: #fff; padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.75rem; font-weight: bold;">COMPLETADO</span>
-                                            <?php elseif ($st === 'pending'): ?>
-                                                <span style="background: #0284c7; color: #fff; padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.75rem; font-weight: bold;">PENDIENTE</span>
-                                            <?php else: ?>
-                                                <span style="background: #b91c1c; color: #fff; padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.75rem; font-weight: bold;">CANCELADO</span>
-                                            <?php endif; ?>
-                                        </td>
-                                        <td style="padding: 0.75rem; text-align: right;">
-                                            <form action="/admin/sales" method="POST" style="display: inline-flex; gap: 0.5rem; align-items: center;"><input type="hidden" name="csrf_token" value="<?= htmlspecialchars(\App\Core\Csrf::generate(), ENT_QUOTES, 'UTF-8') ?>">
-                                                
-                                                <input type="hidden" name="order_id" value="<?= (int)$ord['id'] ?>">
-                                                
-                                                <select name="status" style="background: #0f172a; border: 1px solid #475569; color: #fff; font-size: 0.8rem; padding: 0.35rem; border-radius: 6px; outline: none;">
-                                                    <option value="completed" <?= $st === 'completed' ? 'selected' : '' ?>>Completado</option>
-                                                    <option value="pending" <?= $st === 'pending' ? 'selected' : '' ?>>Pendiente</option>
-                                                    <option value="cancelled" <?= $st === 'cancelled' ? 'selected' : '' ?>>Cancelado</option>
-                                                </select>
-
-                                                <button type="submit" style="background: #38bdf8; color: #0f172a; border: none; padding: 0.35rem 0.75rem; border-radius: 6px; font-size: 0.75rem; font-weight: bold; cursor: pointer;">Guardar</button>
-                                            </form>
-                                        </td>
-                                    </tr>
-                                <?php endforeach; ?>
-                            <?php endif; ?>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-        <?php
-        $content = ob_get_clean();
-
-        require_once __DIR__ . '/../../../views/layouts/admin.php';
+        $id=filter_var($_GET['id']??0,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);$query=$db->prepare('SELECT * FROM goldensite_products WHERE id=?');$query->execute([$id?:0]);$edit=$query->fetch(\PDO::FETCH_ASSOC)?:null;
+        $page=max(1,min(10000,(int)($_GET['page']??1)));$orderPage=max(1,min(10000,(int)($_GET['orders_page']??1)));
+        $products=$db->query('SELECT * FROM goldensite_products ORDER BY id DESC LIMIT 21 OFFSET '.(($page-1)*20))->fetchAll(\PDO::FETCH_ASSOC);$hasNext=count($products)>20;$products=array_slice($products,0,20);
+        $orders=$db->query('SELECT * FROM orders ORDER BY id DESC LIMIT 21 OFFSET '.(($orderPage-1)*20))->fetchAll(\PDO::FETCH_ASSOC);$hasMoreOrders=count($orders)>20;$orders=array_slice($orders,0,20);
+        $orderItems=[];
+        if($orders){$query=$db->prepare('SELECT * FROM goldensite_commerce_order_items WHERE order_id IN ('.implode(',',array_fill(0,count($orders),'?')).') ORDER BY id');$query->execute(array_column($orders,'id'));foreach($query->fetchAll(\PDO::FETCH_ASSOC) as $line)$orderItems[(int)$line['order_id']][]=$line;}
+        $legacyCount=(int)$db->query('SELECT COUNT(*) FROM products p LEFT JOIN goldensite_commerce_legacy_products m ON m.legacy_id=p.id WHERE m.legacy_id IS NULL')->fetchColumn();
+        $media=array_values(array_filter(AssetLibrary::items(),static fn($item)=>$item['image']));$restricted=false;
+        ConsoleView::render('commerce',compact('base','error','notice','edit','products','page','hasNext','orders','orderItems','orderPage','hasMoreOrders','legacyCount','media','restricted'),'Commerce & Sales');
+    }
+    private function saveProduct(\PDO $db): void
+    {
+        $id=filter_var($_POST['product_id']??0,FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);$name=ConsoleView::field($_POST,'name',150);$description=ConsoleView::field($_POST,'description',4000);$status=ConsoleView::field($_POST,'status',20);$image=ConsoleView::field($_POST,'image_url',255);
+        $price=Money::decimal(Money::cents($_POST['price']??null,9999999999));$rawStock=$_POST['stock']??'';$stock=$rawStock===''?null:filter_var($rawStock,FILTER_VALIDATE_INT,['options'=>['min_range'=>0,'max_range'=>1000000]]);
+        if($id===false||$name===''||preg_match('/[<>]/',$name)||$stock===false||!in_array($status,['active','draft','archived'],true))throw new \InvalidArgumentException('Revisa nombre, precio, existencias y estado.');
+        if($image!==''){
+            if(str_starts_with($image,'https://')){$query=$db->prepare('SELECT image_url FROM goldensite_products WHERE id=?');$query->execute([$id]);if($image!==$query->fetchColumn()||CommerceCatalog::image($image)==='')throw new \InvalidArgumentException('Selecciona una imagen de la biblioteca o súbela.');}
+            else CompositionStudio::imagePath($image);
+        }
+        $file=$_FILES['product_image']??[];
+        if(($file['error']??UPLOAD_ERR_NO_FILE)!==UPLOAD_ERR_NO_FILE){if(!is_string($file['name']??null)||!preg_match('/\.(?:png|jpe?g|webp|gif)$/iD',$file['name']))throw new \InvalidArgumentException('Selecciona una imagen compatible.');$image=(new Uploader())->upload($file);if($image===null)throw new \InvalidArgumentException('No se pudo validar la imagen.');}
+        $db->beginTransaction();
+        try{
+            if($id){
+                $query=$db->prepare('SELECT * FROM goldensite_products WHERE id=? FOR UPDATE');$query->execute([$id]);$current=$query->fetch(\PDO::FETCH_ASSOC);
+                if(!$current||!hash_equals(hash('sha256',json_encode($current)),ConsoleView::field($_POST,'revision',64)))throw new \InvalidArgumentException('El producto o su inventario cambiaron. Recarga antes de guardar.');
+                if(($stock===null)!==($current['stock']===null)){$query=$db->prepare("SELECT i.id FROM goldensite_commerce_order_items i JOIN orders o ON o.id=i.order_id WHERE i.product_id=? AND o.status='pending' LIMIT 1");$query->execute([$id]);if($query->fetchColumn())throw new \InvalidArgumentException('Resuelve los pedidos pendientes antes de cambiar el control de inventario.');}
+                $db->prepare('UPDATE goldensite_products SET name=?,price=?,description=?,image_url=?,stock=?,status=? WHERE id=?')->execute([$name,$price,$description,$image,$stock,$status,$id]);
+            }else $db->prepare('INSERT INTO goldensite_products (name,price,description,image_url,stock,status) VALUES (?,?,?,?,?,?)')->execute([$name,$price,$description,$image,$stock,$status]);
+            $db->commit();
+        }catch(\Throwable $error){$db->rollBack();throw $error;}
     }
 }

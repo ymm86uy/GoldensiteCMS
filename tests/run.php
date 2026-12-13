@@ -97,12 +97,12 @@ putenv('DB_NAME=' . $database);
 $db = App\Core\Database::getInstance()->getConnection();
 $changes = App\Core\SchemaMigrator::migrate($db);
 verify(App\Core\SchemaMigrator::migrate($db) === [], 'Migración idempotente');
-$db->exec("INSERT INTO products (name, price) VALUES ('pricing_security_test', 12.34)");
+$db->exec("INSERT INTO goldensite_products (name, price) VALUES ('pricing_security_test', 12.34)");
 $pricingId = (int) $db->lastInsertId();
 verify(App\Core\CartPricing::total($db, [['id' => $pricingId, 'price' => 0.01, 'quantity' => 2]]) === '24.68', 'Checkout ignora precios manipulados o desactualizados');
 try { App\Core\CartPricing::total($db, [['id' => $pricingId, 'quantity' => -1]]); verify(false, 'Cantidad negativa'); }
 catch (InvalidArgumentException $expected) { verify(true, 'Cantidad negativa rechazada'); }
-$db->prepare('DELETE FROM products WHERE id = ?')->execute([$pricingId]);
+$db->prepare('DELETE FROM goldensite_products WHERE id = ?')->execute([$pricingId]);
 $db->exec("INSERT INTO goldensite_dating_profiles (username, wallet_balance) VALUES ('wallet_sender', 5.00), ('wallet_receiver', 0.00)");
 $walletSender = (int) $db->lastInsertId();
 $walletReceiver = $walletSender + 1;

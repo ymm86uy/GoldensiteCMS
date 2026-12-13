@@ -1,201 +1,62 @@
 <?php
-
+declare(strict_types=1);
 namespace App\Controllers;
-
-use App\Core\Database;
-use App\Core\Csrf;
-use App\Core\Settings;
-
+use App\Core\{CartPricing,CommerceCatalog,Database,RequestGuard};
 class CartController
 {
-    /**
-     * Valida la licencia PRO del módulo Goldensite Commerce & Sales Engine
-     */
-    public static function isSalesLicenseValid(): bool
-    {
-        return \App\Core\FrontendEngine::isModuleActive('commerce-sales');
-    }
-
-    /**
-     * Muestra la vista del Carrito de Compras
-     */
+    public static function isSalesLicenseValid(): bool { return ShopController::isSalesLicenseValid(); }
+    private function database(): \PDO { $db=Database::getInstance()->getConnection();CommerceCatalog::initializeCart($db);return $db; }
     public function index(): void
     {
-        if (!self::isSalesLicenseValid()) {
-            $this->renderProBlockedNotice();
-            return;
-        }
-
-        if (session_status() === PHP_SESSION_NONE) {
-            session_start();
-        }
-
-        $cart = $_SESSION['cart'] ?? [];
-        $total = array_reduce($cart, fn($sum, $item) => $sum + ($item['price'] * $item['quantity']), 0.0);
-
-        $siteTitle = "Carrito de Compras - " . Settings::get('site_name', 'GoldenSiteCMS');
-        $activeTheme = Settings::get('active_theme', 'dark-cyber');
-
-        $cartViewPath = __DIR__ . '/../../views/frontend/cart.php';
-        if (file_exists($cartViewPath)) {
-            require_once $cartViewPath;
-        } else {
-            echo "Vista del carrito no encontrada.";
-        }
+        if(!CommerceCatalog::available())return;$db=$this->database();$error='';$quote=null;
+        $notice=$_SESSION['commerce_notice']??'';unset($_SESSION['commerce_notice']);
+        try{$quote=CartPricing::quote($db,$_SESSION['cart']??[]);$cart=$quote['items'];}
+        catch(\InvalidArgumentException $exception){$error=$exception->getMessage();$cart=[];foreach($_SESSION['cart']??[] as $item)if(is_array($item))$cart[]=['id'=>(int)($item['id']??0),'name'=>'Producto #'.(int)($item['id']??0),'quantity'=>(int)($item['quantity']??0)];}
+        CommerceCatalog::view('cart',compact('cart','quote','notice','error'),'Tu carrito');
     }
-
-    /**
-     * Agrega un producto al carrito
-     */
     public function add(): void
     {
-        \App\Core\RequestGuard::post();
-        if (!self::isSalesLicenseValid()) {
-            $this->renderProBlockedNotice();
-            return;
-        }
-
-        if (session_status() === PHP_SESSION_NONE) {
-            session_start();
-        }
-
-        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            $productId = (int)($_POST['product_id'] ?? 0);
-            $quantity = min(100, max(1, (int)($_POST['quantity'] ?? 1)));
-
-            try {
-                $db = Database::getInstance()->getConnection();
-                $stmt = $db->prepare("SELECT * FROM products WHERE id = :id LIMIT 1");
-                $stmt->execute(['id' => $productId]);
-                $product = $stmt->fetch();
-
-                if ($product) {
-                    if (!isset($_SESSION['cart'])) {
-                        $_SESSION['cart'] = [];
-                    }
-
-                    if (isset($_SESSION['cart'][$productId])) {
-                        $_SESSION['cart'][$productId]['quantity'] = min(100, $_SESSION['cart'][$productId]['quantity'] + $quantity);
-                    } else {
-                        $_SESSION['cart'][$productId] = [
-                            'id' => $product['id'],
-                            'name' => $product['name'],
-                            'price' => (float)$product['price'],
-                            'image_url' => $product['image_url'] ?? '',
-                            'quantity' => $quantity
-                        ];
-                    }
-                }
-            } catch (\Throwable $e) {}
-        }
-
-        header('Location: /cart');
-        exit;
+        RequestGuard::post();if(!CommerceCatalog::available())return;$db=$this->database();
+        try{
+            $id=filter_var($_POST['product_id']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);$quantity=filter_var($_POST['quantity']??1,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>100]]);
+            if(!$id||!$quantity)throw new \InvalidArgumentException('Selecciona un producto y una cantidad válida.');
+            $next=$_SESSION['cart']??[];$qty=($_POST['replace']??'')==='1'?$quantity:(int)($next[$id]['quantity']??0)+$quantity;
+            $next[$id]=['id'=>$id,'quantity'=>$qty];CartPricing::quote($db,$next);$_SESSION['cart']=$next;unset($_SESSION['commerce_checkout']);$_SESSION['commerce_notice']='Carrito actualizado.';
+        }catch(\InvalidArgumentException $error){$_SESSION['commerce_notice']=$error->getMessage();}
+        header('Location: /cart',true,303);
     }
-
-    /**
-     * Elimina un producto del carrito
-     */
     public function remove(): void
     {
-        \App\Core\RequestGuard::post();
-        if (session_status() === PHP_SESSION_NONE) {
-            session_start();
-        }
-
-        $productId = (int)($_POST['id'] ?? $_POST['product_id'] ?? 0);
-        if (isset($_SESSION['cart'][$productId])) {
-            unset($_SESSION['cart'][$productId]);
-        }
-
-        header('Location: /cart');
-        exit;
+        RequestGuard::post();if(!CommerceCatalog::available())return;$this->database();
+        if(($_POST['clear_cart']??'')==='1')$_SESSION['cart']=[];
+        else{$id=filter_var($_POST['id']??$_POST['product_id']??0,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);if($id)unset($_SESSION['cart'][$id]);}
+        unset($_SESSION['commerce_checkout']);header('Location: /cart',true,303);
     }
-
-    /**
-     * Finalización de compra y registro de orden
-     */
     public function checkout(): void
     {
-        if (!self::isSalesLicenseValid()) {
-            $this->renderProBlockedNotice();
-            return;
+        if(($_SERVER['REQUEST_METHOD']??'GET')==='POST')RequestGuard::post();
+        if(!CommerceCatalog::available())return;$db=$this->database();$error='';$quote=null;$receipt=null;
+        $token=is_string($_POST['request_token']??null)?$_POST['request_token']:'';
+        if($_SERVER['REQUEST_METHOD']==='POST'&&isset($_SESSION['commerce_receipts'][$token])){header('Location: /checkout?pedido='.(int)$_SESSION['commerce_receipts'][$token],true,303);return;}
+        $receiptId=filter_var($_GET['pedido']??0,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+        if($receiptId&&in_array($receiptId,$_SESSION['commerce_receipts']??[],true)){
+            $query=$db->prepare('SELECT id,total,status FROM orders WHERE id=?');$query->execute([$receiptId]);$receipt=$query->fetch(\PDO::FETCH_ASSOC);
+            if($receipt){CommerceCatalog::view('checkout',compact('receipt','quote','error'),'Estado del pedido');return;}
         }
-
-        if (session_status() === PHP_SESSION_NONE) {
-            session_start();
-        }
-
-        $cart = $_SESSION['cart'] ?? [];
-        if (empty($cart)) {
-            header('Location: /cart');
-            exit;
-        }
-
-        $status = null;
-
-        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            if (class_exists('\App\Core\Csrf') && !Csrf::validate($_POST['csrf_token'] ?? '')) {
-                $status = ['type' => 'danger', 'msg' => 'Token CSRF inválido.'];
-            } else {
-                $customerName = trim($_POST['customer_name'] ?? '');
-                $customerEmail = trim($_POST['customer_email'] ?? '');
-                $total = array_reduce($cart, fn($sum, $item) => $sum + ($item['price'] * $item['quantity']), 0.0);
-
-                if (!empty($customerName) && filter_var($customerEmail, FILTER_VALIDATE_EMAIL)) {
-                    try {
-                        $db = Database::getInstance()->getConnection();
-                        $total = \App\Core\CartPricing::total($db, $cart);
-                        
-                        $db->exec("CREATE TABLE IF NOT EXISTS orders (
-                            id INT AUTO_INCREMENT PRIMARY KEY,
-                            customer_name VARCHAR(150) NOT NULL,
-                            customer_email VARCHAR(150) NOT NULL,
-                            total DECIMAL(10,2) NOT NULL,
-                            status VARCHAR(20) DEFAULT 'pending',
-                            created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-                        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
-
-                        $stmt = $db->prepare("INSERT INTO orders (customer_name, customer_email, total, status) VALUES (:name, :email, :total, 'pending')");
-                        $stmt->execute([
-                            'name' => $customerName,
-                            'email' => $customerEmail,
-                            'total' => $total
-                        ]);
-
-                        $_SESSION['cart'] = [];
-                        $orderSuccess = true;
-                    } catch (\Throwable $e) {
-                        $status = ['type' => 'danger', 'msg' => 'Error al guardar la orden en la base de datos.'];
-                    }
-                } else {
-                    $status = ['type' => 'danger', 'msg' => 'Por favor completa todos los campos requeridos.'];
-                }
+        $cart=$_SESSION['cart']??[];if(!$cart){header('Location: /cart',true,303);return;}
+        try{
+            $quote=CartPricing::quote($db,$cart);
+            if($_SERVER['REQUEST_METHOD']==='POST'){
+                $attempt=$_SESSION['commerce_checkout']??[];
+                if(!isset($attempt['token'])||!hash_equals($attempt['token'],$token))throw new \InvalidArgumentException('Vuelve a abrir el resumen del pedido.');
+                $name=is_string($_POST['customer_name']??null)?trim($_POST['customer_name']):'';$email=is_string($_POST['customer_email']??null)?trim($_POST['customer_email']):'';
+                $id=CartPricing::placeOrder($db,$cart,$name,$email,$token,$attempt['hash']);
+                $_SESSION['commerce_receipts'][$token]=$id;$_SESSION['commerce_receipts']=array_slice($_SESSION['commerce_receipts'],-10,null,true);$_SESSION['cart']=[];unset($_SESSION['commerce_checkout']);
+                header('Location: /checkout?pedido='.$id,true,303);return;
             }
-        }
-
-        $siteTitle = "Finalizar Compra - " . Settings::get('site_name', 'GoldenSiteCMS');
-        $checkoutViewPath = __DIR__ . '/../../views/frontend/checkout.php';
-        if (file_exists($checkoutViewPath)) {
-            require_once $checkoutViewPath;
-        } else {
-            echo "Vista de checkout no encontrada.";
-        }
-    }
-
-    /**
-     * Muestra la plantilla visual de bloqueo de licencia PRO
-     */
-    private function renderProBlockedNotice(): void
-    {
-        http_response_code(403);
-        echo '<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Módulo Sales Engine PRO Requerido</title></head>';
-        echo '<body style="background:#0f172a; color:#f59e0b; font-family:sans-serif; text-align:center; padding:5rem 1rem;">';
-        echo '<div style="background:#1e293b; border:2px solid #f59e0b; border-radius:12px; max-width:550px; margin:0 auto; padding:2.5rem;">';
-        echo '<h1 style="font-size:2rem; margin-bottom:1rem; color:#fff;">🔒 Carrito & Sales Engine Bloqueado</h1>';
-        echo '<p style="color:#cbd5e1; font-size:1rem; line-height:1.6; margin-bottom:1.5rem;">El procesamiento de carrito de compras requiere una suscripción activa con el precio vigente del catálogo al módulo <strong>Goldensite Commerce & Sales Engine</strong>.</p>';
-        echo '<a href="/admin/plugins" style="background:#f59e0b; color:#0f172a; padding:0.6rem 1.2rem; border-radius:6px; font-weight:bold; text-decoration:none; display:inline-block;">Ingresar Licencia PRO</a>';
-        echo '</div></body></html>';
-        exit;
+        }catch(\InvalidArgumentException $exception){$error=$exception->getMessage();}
+        if($quote&&(!isset($_SESSION['commerce_checkout'])||!hash_equals($_SESSION['commerce_checkout']['hash'],$quote['hash'])))$_SESSION['commerce_checkout']=['token'=>bin2hex(random_bytes(32)),'hash'=>$quote['hash']];
+        $requestToken=$_SESSION['commerce_checkout']['token']??'';
+        CommerceCatalog::view('checkout',compact('receipt','quote','error','requestToken'),'Revisar pedido',$error!==''?422:200);
     }
 }

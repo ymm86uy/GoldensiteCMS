@@ -596,6 +596,7 @@ CREATE TABLE IF NOT EXISTS goldensite_products (
                 price DECIMAL(10,2) NOT NULL DEFAULT 0.00,
                 description TEXT,
                 image_url VARCHAR(255),
+                stock INT NULL DEFAULT NULL,
                 status VARCHAR(20) DEFAULT 'active',
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -1508,4 +1509,30 @@ CREATE TABLE IF NOT EXISTS goldensite_security_audits (
  cms_version VARCHAR(32) NOT NULL,
  edition VARCHAR(16) NOT NULL,
  report_json MEDIUMTEXT NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+
+CREATE TABLE IF NOT EXISTS goldensite_commerce_legacy_products (
+    legacy_id INT NOT NULL PRIMARY KEY,
+    product_id INT NOT NULL UNIQUE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+
+CREATE TABLE IF NOT EXISTS goldensite_commerce_order_items (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    order_id INT NOT NULL,
+    product_id INT NOT NULL,
+    product_name VARCHAR(150) NOT NULL,
+    unit_cents BIGINT NOT NULL,
+    quantity INT NOT NULL,
+    stock_reserved TINYINT NOT NULL DEFAULT 0,
+    INDEX idx_commerce_order (order_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+
+CREATE TABLE IF NOT EXISTS goldensite_commerce_checkouts (
+    request_token CHAR(64) NOT NULL PRIMARY KEY,
+    cart_hash CHAR(64) NOT NULL,
+    order_id INT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
