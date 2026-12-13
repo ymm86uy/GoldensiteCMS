@@ -27,7 +27,7 @@ final class ModuleCapabilities
         'identity-access'=>'Roles, permisos, sesiones, políticas de red y OIDC. El proveedor empresarial requiere configuración y validación propias.',
         'form-builder'=>'Constructor visual, validación, respuestas privadas, exportación y evento de automatización sin incluir las respuestas personales.',
         'login-security'=>'Estilos y marca del acceso. TOTP, contraseña, CSRF y protección básica pertenecen al núcleo.',
-        'marketplace'=>'Vendedores, inventario y reservas con Stripe Checkout o transferencia bancaria manual. Liquidación automática opcional por Stripe Connect tras confirmar la entrega; requiere cuenta habilitada y trabajador de módulos.',
+        'marketplace'=>'Vendedores, inventario, compras e historial por cuenta. Stripe Checkout o transferencia bancaria manual; comisión configurable y liquidación opcional por Stripe Connect tras confirmar la entrega. Reintentos protegidos contra duplicados y recuperación de transferencias por reembolso. Factura PDF privada con IVA, exenciones y envío configurables; entrega por correo mediante el trabajador.',
         'server-downloads'=>'Biblioteca privada con colecciones, versiones, permisos por cuenta, enlaces revocables con caducidad y límite de accesos, integridad SHA-256 y registro de entregas autorizadas. Almacenar un ZIP no instala su código.',
         'gallery'=>'Colecciones editables y carruseles reutilizables con proporciones, transiciones y reproducción con pausa. Se respetan el tema y el movimiento reducido.',
         'universal-importer'=>'Importación transaccional de artículos compatibles; no reproduce automáticamente temas, medios o extensiones de otros CMS.',
@@ -58,7 +58,11 @@ final class ModuleCapabilities
             if ($module['id']==='webhooks'&&time()-(int)Settings::get('webhook_worker_seen','0')>900) $requirements[]='Programar o revisar el trabajador de webhooks.';
             if ($module['id']==='identity-access'&&Settings::get('oidc_enabled')!=='1') $requirements[]='OIDC opcional sin configurar; los roles locales siguen disponibles.';
             if ($module['id']==='dam'&&(!extension_loaded('gd')||!function_exists('imagewebp'))) $requirements[]='Instalar GD con soporte WebP.';
-            if (in_array($module['id'],['marketplace','commerce-sales','dating'],true)) $requirements[]='Hay capacidades pendientes de integración; consulta el alcance actual.';
+            if ($module['id']==='marketplace') {
+                $requirements[]='Configurar y comprobar la cuenta de Stripe y, para liquidaciones automáticas, Stripe Connect.';
+                $requirements[]='Configurar el trabajador de módulos, los datos de facturación y SMTP para el envío de facturas.';
+            }
+            if (in_array($module['id'],['commerce-sales','dating'],true)) $requirements[]='Hay capacidades pendientes de integración; consulta el alcance actual.';
             $rows[]=['id'=>$module['id'],'name'=>$module['name'],'tier'=>ModuleCatalog::requiresLicenseHere($module)?'PRO':'FREE','enabled'=>FrontendEngine::isModuleActive($module['id']),'scope'=>self::SCOPE[$module['id']]??$module['desc'],'requirements'=>$requirements];
         }
         return $rows;

@@ -94,4 +94,3 @@ checkInstall(installRequest('/admin/plugins',['csrf_token'=>$forumCsrf,'action_t
 checkInstall(installRequest('/admin/plugins',['csrf_token'=>$forumCsrf,'action_toggle_module'=>1,'module_id'=>'forum','toggle_state'=>1])['status']===200
     && str_contains(installRequest($q)['body'],'Cómo importar audio'),'Reactivar el foro no recuperó el hilo existente.');
 installRequest('/admin/plugins',['csrf_token'=>$forumCsrf,'action_toggle_module'=>1,'module_id'=>'forum','toggle_state'=>0]);
-
