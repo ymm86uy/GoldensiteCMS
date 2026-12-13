@@ -10,6 +10,7 @@ final class MarketplacePayments
     {
         $config=['provider'=>Settings::get('marketplace_payment_provider','disabled'),
             'mode'=>Settings::get('marketplace_payment_mode','test'),
+            'three_d_secure'=>Settings::get('marketplace_stripe_3ds','automatic'),
             'bank_instructions'=>Settings::get('marketplace_bank_instructions'),
             'secret_saved'=>Settings::get('marketplace_stripe_secret')!=='',
             'webhook_saved'=>Settings::get('marketplace_stripe_webhook')!==''];
@@ -24,6 +25,8 @@ final class MarketplacePayments
     {
         $provider=ConsoleView::field($fields,'payment_provider',24);
         $mode=ConsoleView::field($fields,'payment_mode',8);
+        $threeDS=$fields['stripe_3ds']??'automatic';
+        if (!is_string($threeDS) || !in_array($threeDS,['automatic','any','challenge'],true)) throw new \InvalidArgumentException('Selecciona una política válida de 3D Secure.');
         if (!in_array($provider,['disabled','stripe','bank_transfer'],true) || !in_array($mode,['test','live'],true)) throw new \InvalidArgumentException('Selecciona un método y un entorno válidos.');
         $secret=ConsoleView::field($fields,'stripe_secret',255);
         $webhook=ConsoleView::field($fields,'stripe_webhook',255);
@@ -36,14 +39,14 @@ final class MarketplacePayments
         try {
             self::lockConfiguration();$old=self::configuration(true);
             $busy=Database::getInstance()->fetch("SELECT payment_provider,payment_mode FROM goldensite_marketplace_reservations WHERE payment_status IN ('preparing','pending','review') OR (payment_status='paid' AND settlement_status<>'paid') LIMIT 1");
-            if ($busy && (($provider!=='disabled' && $busy['payment_provider']!==$provider) || $busy['payment_mode']!==$mode || $secret!=='' || $webhook!=='' || $old['bank_instructions']!==$bank)) {
+            if ($busy && (($provider!=='disabled' && $busy['payment_provider']!==$provider) || $busy['payment_mode']!==$mode || $secret!=='' || $webhook!=='' || $old['bank_instructions']!==$bank || $old['three_d_secure']!==$threeDS)) {
                 throw new \InvalidArgumentException('Hay pagos o liquidaciones abiertos. Concílialos antes de cambiar la cuenta o el método.');
             }
             $effective=$secret!==''?$secret:$old['secret'];
             if ($provider==='stripe' && (!preg_match('/^(?:sk|rk)_'.$mode.'_[A-Za-z0-9]{16,220}$/D',$effective) || ($webhook==='' && $old['webhook']===''))) throw new \InvalidArgumentException('Configura la clave privada y la firma del webhook de Stripe.');
             if ($provider==='bank_transfer' && $bank==='') throw new \InvalidArgumentException('Indica las instrucciones bancarias que verá el comprador.');
             if ($provider==='stripe' && $mode==='live' && ($fields['live_acknowledged']??'')!=='1') throw new \InvalidArgumentException('Confirma que tu cuenta está habilitada para este modelo comercial antes de activar cobros reales.');
-            $values=['marketplace_payment_provider'=>$provider,'marketplace_payment_mode'=>$mode,'marketplace_bank_instructions'=>$bank];
+            $values=['marketplace_payment_provider'=>$provider,'marketplace_payment_mode'=>$mode,'marketplace_bank_instructions'=>$bank,'marketplace_stripe_3ds'=>$threeDS];
             if ($secret!=='') $values['marketplace_stripe_secret']=SecretStore::seal($secret);
             if ($webhook!=='') $values['marketplace_stripe_webhook']=SecretStore::seal($webhook);
             Settings::writeMany($values);$pdo->commit();
@@ -87,20 +90,53 @@ final class MarketplacePayments
     public static function receive(string $body,string $signature): void
     {
         $config=self::configuration(true);$event=StripeCheckout::event($body,$signature,$config['webhook']);
+        self::applyVerifiedEvent($event);
+    }
+
+    public static function reconcile(int $id,string $sessionId,?StripeCheckout $gateway=null): string
+    {
+        $db=Database::getInstance();$row=$db->fetch('SELECT * FROM goldensite_marketplace_reservations WHERE id=?',[$id]);
+        if (!$row || $row['payment_provider']!=='stripe' || !$row['payment_token'] || $row['status']==='cancelled') throw new \InvalidArgumentException('Esta reserva no tiene un intento de Stripe que se pueda consultar.');
+        $sessionId=$sessionId!==''?$sessionId:($row['payment_reference']??'');
+        $config=self::configuration(true);
+        if ($config['secret']==='') throw new \InvalidArgumentException('Configura la credencial privada del proveedor antes de consultar.');
+        $session=($gateway??new StripeCheckout())->retrieve($sessionId,$config);
+        $intent=$session['payment_intent']??null;$needsReview=false;
+        if (($session['payment_status']??null)==='paid') {
+            $charge=is_array($intent)?($intent['latest_charge']??null):null;
+            // A paid session alone cannot prove that its charge was not refunded or disputed.
+            $needsReview=!is_array($charge) || !is_int($charge['amount_refunded']??null)
+                || $charge['amount_refunded']!==0 || ($charge['disputed']??null)!==false;
+        }
+        if (is_array($intent)) $session['payment_intent']=$intent['id']??null;
+        self::applyVerifiedEvent(['type'=>$session['status']==='expired'?'checkout.session.expired':'checkout.session.completed',
+            'livemode'=>$session['livemode'],'data'=>['object'=>$session]],$needsReview,$id);
+        if ($session['status']==='open' && ($session['payment_status']??null)==='unpaid') {
+            $url=$session['url']??'';$parts=is_string($url)?parse_url($url):false;
+            if (!$parts || ($parts['scheme']??'')!=='https' || ($parts['host']??'')!=='checkout.stripe.com'
+                || isset($parts['user']) || isset($parts['pass']) || isset($parts['port'])) throw new \InvalidArgumentException('La sesión no contiene una dirección de pago válida.');
+            $db->execute("UPDATE goldensite_marketplace_reservations SET payment_reference=?,payment_url=?,payment_status='pending' WHERE id=? AND payment_token=? AND payment_status IN ('preparing','pending')",[$session['id'],$url,$id,$row['payment_token']]);
+        }
+        return 'Sesión consultada directamente en Stripe. Revisa el estado actualizado de la reserva.';
+    }
+
+    private static function applyVerifiedEvent(array $event,bool $forceReview=false,?int $expectedReservation=null): void
+    {
         $object=$event['data']['object'];$type=$event['type'];
+        if ($expectedReservation!==null && ($object['client_reference_id']??null)!==(string)$expectedReservation) throw new \InvalidArgumentException('La sesión no pertenece a la reserva seleccionada.');
         $checkout=in_array($type,['checkout.session.completed','checkout.session.expired','checkout.session.async_payment_succeeded','checkout.session.async_payment_failed'],true);
         $review=in_array($type,['charge.refunded','charge.dispute.created'],true);
         if (!$checkout && !$review) return;
         $db=Database::getInstance();$pdo=$db->getConnection();$pdo->beginTransaction();
         try {
-            $intent=$object['payment_intent']??null;$mode=$event['livemode']?'live':'test';$needsReview=false;
+            $intent=$object['payment_intent']??null;$mode=$event['livemode']?'live':'test';$needsReview=$forceReview;
             if (is_string($intent) && preg_match('/^pi_[A-Za-z0-9_]{8,190}$/D',$intent)
                 && ($review || ($object['payment_status']??null)==='paid')) {
                 // Retain refund/dispute evidence even when it precedes the successful checkout event.
                 $db->execute('INSERT IGNORE INTO goldensite_marketplace_payment_checks (payment_intent,payment_mode,needs_review) VALUES (?,?,0)',[$intent,$mode]);
                 $check=$db->fetch('SELECT needs_review FROM goldensite_marketplace_payment_checks WHERE payment_intent=? AND payment_mode=? FOR UPDATE',[$intent,$mode]);
-                $needsReview=$review || (int)$check['needs_review']===1;
-                if ($review) $db->execute('UPDATE goldensite_marketplace_payment_checks SET needs_review=1 WHERE payment_intent=? AND payment_mode=?',[$intent,$mode]);
+                $needsReview=$forceReview || $review || (int)$check['needs_review']===1;
+                if ($review || $forceReview) $db->execute('UPDATE goldensite_marketplace_payment_checks SET needs_review=1 WHERE payment_intent=? AND payment_mode=?',[$intent,$mode]);
             }
             if ($checkout) {
                 $id=filter_var($object['client_reference_id']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);

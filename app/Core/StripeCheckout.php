@@ -16,7 +16,10 @@ final class StripeCheckout
             || (($parts['scheme']??'')!=='https' && !($local && ($parts['scheme']??'')==='http'))) {
             throw new \InvalidArgumentException('Configura una URL HTTPS del sitio antes de cobrar. HTTP solo se admite en pruebas locales.');
         }
+        $threeDS=$configuration['three_d_secure']??'automatic';
+        if (!in_array($threeDS,['automatic','any','challenge'],true)) throw new \InvalidArgumentException('La política de 3D Secure requiere revisión.');
         $fields=['mode'=>'payment','client_reference_id'=>(string)$order['id'],
+            'payment_method_options'=>['card'=>['request_three_d_secure'=>$threeDS]],
             'success_url'=>$origin.'/marketplace?tab=orders&payment_return=1',
             'cancel_url'=>$origin.'/marketplace?tab=orders',
             'line_items'=>[['price_data'=>['currency'=>'usd','unit_amount'=>(int)$order['total_cents'],
@@ -52,5 +55,20 @@ final class StripeCheckout
         try { $event=json_decode($body,true,32,JSON_THROW_ON_ERROR); } catch (\JsonException) { throw new \InvalidArgumentException('Evento de pago inválido.'); }
         if (!is_array($event) || !is_string($event['type']??null) || !is_array($event['data']['object']??null) || !is_bool($event['livemode']??null)) throw new \InvalidArgumentException('Evento de pago inválido.');
         return $event;
+    }
+
+    public function retrieve(string $id,array $configuration): array
+    {
+        if (!preg_match('/^cs_[A-Za-z0-9_]{8,190}$/D',$id)) throw new \InvalidArgumentException('Introduce el identificador de sesión de Stripe, no una URL.');
+        $url='https://api.stripe.com/v1/checkout/sessions/'.$id.'?expand%5B%5D=payment_intent.latest_charge';
+        $headers=['Authorization: Bearer '.$configuration['secret'],'Stripe-Version: 2026-11-18.endive'];
+        try {
+            $response=$this->transport!==null?($this->transport)($url,[],$headers,'GET'):SafeHttp::getJsonResponse($url,$headers,15);
+            if ($response['status']!==200) throw new \RuntimeException('Consulta no completada.');
+            $session=json_decode($response['body'],true,32,JSON_THROW_ON_ERROR);
+        } catch (\Throwable $error) { throw new \RuntimeException('No se pudo consultar la sesión en Stripe. El pago conserva su estado.'); }
+        if (!is_array($session) || ($session['id']??null)!==$id || ($session['object']??null)!=='checkout.session'
+            || !is_bool($session['livemode']??null) || !in_array($session['status']??null,['open','complete','expired'],true)) throw new \RuntimeException('Stripe devolvió una sesión no válida.');
+        return $session;
     }
 }

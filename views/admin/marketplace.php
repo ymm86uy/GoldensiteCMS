@@ -63,7 +63,7 @@
 </section>
 <section class="nx-mkt-panel" id="mkt-reservas">
     <h2>Reservas de inventario</h2><p>Una reserva pendiente aparta unidades. Cancelarla devuelve las unidades al catálogo. Marcarla como atendida registra la entrega.</p>
-    <p class="nx-mkt-note">Este flujo funciona sin cobro en línea. Los importes son valores de catálogo.</p>
+    <p class="nx-mkt-note">Las reservas conservan su estado operativo separado del cobro. Un comprobante o el regreso desde el proveedor no acreditan un ingreso.</p>
     <div class="nx-table-wrap"><table class="nx-table"><thead><tr><th>Reserva</th><th>Comprador</th><th>Producto</th><th>Total</th><th>Estado y acciones</th></tr></thead><tbody>
     <?php foreach ($reservations as $row): ?><tr>
         <td>#<?= (int)$row['id'] ?><small><?= $e($row['created_at']) ?></small></td><td><?= $e($row['username']??('Cuenta #'.$row['buyer_id'])) ?></td>
@@ -72,6 +72,13 @@
         <small>Pago: <?= $e(['unpaid'=>'Sin pago','preparing'=>'Preparando','pending'=>'Pendiente de confirmación','paid'=>'Verificado','review'=>'Requiere revisión'][$row['payment_status']]??'Sin pago') ?><?= $row['payment_mode']==='test'?' · PRUEBA':'' ?></small>
         <?php if ($row['commission_bps']!==null): ?><small>Comisión <?= $e(\App\Core\Money::display((int)$row['platform_commission_cents'])) ?> · vendedor <?= $e(\App\Core\Money::display((int)$row['vendor_earnings_cents'])) ?></small><?php endif; ?>
         <?php if ($row['payment_status']==='paid'): ?><small>Liquidación: <?= $e(['held'=>'Esperando entrega confirmada','ready'=>'Lista para pagar al vendedor','paid'=>'Registrada'][$row['settlement_status']]??'Revisar') ?></small><?php endif; ?>
+        <?php if ($row['payment_provider']==='stripe' && $row['payment_token']): ?><details><summary>Consultar intento en Stripe</summary>
+        <form method="post" action="<?= $e($base) ?>" class="nx-mkt-form">
+            <input type="hidden" name="csrf_token" value="<?= $e($csrfToken) ?>"><input type="hidden" name="reservation_id" value="<?= (int)$row['id'] ?>">
+            <label>Identificador de sesión<input name="stripe_session" maxlength="191" value="<?= $e($row['payment_reference']??'') ?>" placeholder="Identificador de sesión del panel de Stripe" required></label>
+            <label>Tu contraseña administrativa<input type="password" name="current_password" autocomplete="current-password" required></label>
+            <button class="nx-btn small" name="action" value="reconcile_payment">Consultar estado en Stripe</button>
+        </form><p>Si se perdió la respuesta inicial, localiza la sesión en Stripe y pega su identificador. Esta consulta no crea otro cobro.</p></details><?php endif; ?>
         <?php if (($row['payment_provider']==='bank_transfer' && $row['payment_status']==='pending') || ($row['payment_status']==='paid' && $row['settlement_status']==='ready')): ?>
         <form method="post" action="<?= $e($base) ?>" class="nx-mkt-form">
             <input type="hidden" name="csrf_token" value="<?= $e($csrfToken) ?>"><input type="hidden" name="reservation_id" value="<?= (int)$row['id'] ?>">
@@ -105,6 +112,8 @@
             <input type="hidden" name="csrf_token" value="<?= $e($csrfToken) ?>">
             <label>Método<select name="payment_provider"><?php foreach (['disabled'=>'Solo reservas, sin pagos','stripe'=>'Stripe Checkout','bank_transfer'=>'Transferencia bancaria · confirmación manual'] as $key=>$label): ?><option value="<?= $key ?>" <?= $paymentConfig['provider']===$key?'selected':'' ?>><?= $e($label) ?></option><?php endforeach; ?></select></label>
             <label>Entorno<select name="payment_mode"><option value="test" <?= $paymentConfig['mode']==='test'?'selected':'' ?>>Pruebas</option><option value="live" <?= $paymentConfig['mode']==='live'?'selected':'' ?>>Real</option></select></label>
+            <label>Autenticación bancaria 3D Secure<select name="stripe_3ds"><?php foreach (['automatic'=>'Automática según banco y proveedor','any'=>'Solicitar autenticación cuando esté disponible','challenge'=>'Preferir desafío bancario interactivo'] as $key=>$label): ?><option value="<?= $key ?>" <?= $paymentConfig['three_d_secure']===$key?'selected':'' ?>><?= $e($label) ?></option><?php endforeach; ?></select></label>
+            <p>El banco decide si presenta un desafío. La autenticación se completa en el proveedor; no introduzcas aquí códigos bancarios. Este ajuste no desactiva la autenticación exigida por el banco.</p>
             <p>Moneda del catálogo actual: USD. Stripe muestra los medios de pago habilitados y compatibles con tu cuenta. No se convierten precios automáticamente.</p>
             <label>Clave privada de Stripe<input type="password" name="stripe_secret" maxlength="255" autocomplete="new-password" placeholder="<?= $paymentConfig['secret_saved']?'Guardada cifrada; deja vacío para conservar':'Configura una clave del entorno seleccionado' ?>"></label>
             <label>Firma del webhook de Stripe<input type="password" name="stripe_webhook" maxlength="255" autocomplete="new-password" placeholder="<?= $paymentConfig['webhook_saved']?'Guardada cifrada; deja vacío para conservar':'Configura el secreto de firma del endpoint' ?>"></label>

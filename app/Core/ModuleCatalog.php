@@ -80,7 +80,7 @@ final class ModuleCatalog
 
             // 15 PRO
             ['id' => 'login-security', 'name' => 'Goldensite Custom Login PRO', 'is_pro' => true, 'price_def' => 'Consultar precio', 'url' => '/admin/login-security', 'desc' => 'Plantillas de acceso con animación, vistas previas, identidad de marca e imágenes de fondo.'],
-            ['id' => 'marketplace', 'name' => 'Goldensite Marketplace PRO', 'is_pro' => true, 'price_def' => '$24.99/mes', 'url' => '/admin/marketplace', 'desc' => 'Catálogo multivendedor, gestión de inventario y reservas sin pago en línea.'],
+            ['id' => 'marketplace', 'name' => 'Goldensite Marketplace PRO', 'is_pro' => true, 'price_def' => '$24.99/mes', 'url' => '/admin/marketplace', 'desc' => 'Catálogo multivendedor, inventario, reservas y pagos configurables. Requiere configurar y comprobar el proveedor para cobrar.'],
             ['id' => 'server-downloads', 'name' => 'Goldensite Storage & Downloads PRO', 'is_pro' => true, 'price_def' => '$19.99/mes', 'url' => '/admin/downloads', 'desc' => 'Archivos privados, versiones, permisos por cuenta y enlaces revocables con caducidad y límite de accesos.'],
             ['id' => 'gallery', 'name' => 'Goldensite Gallery & Motion FX PRO', 'is_pro' => true, 'price_def' => '$15.00/mes', 'url' => '/admin/gallery', 'desc' => 'Galerías multimedia interactivas con efectos FX.'],
             ['id' => 'universal-importer', 'name' => 'Goldensite Universal Importer PRO', 'is_pro' => true, 'price_def' => '$29.99/mes', 'url' => '/admin/importer', 'desc' => 'Importación de contenidos; revisa compatibilidad y URLs antes de migrar.'],

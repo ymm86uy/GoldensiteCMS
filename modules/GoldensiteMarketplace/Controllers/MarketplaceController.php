@@ -64,6 +64,13 @@ final class MarketplaceController
     private function manage(Database $db): string
     {
         $action = ConsoleView::field($_POST,'action',32);
+        if ($action === 'reconcile_payment') {
+            ConsoleView::password();
+            try { $result=\App\Core\MarketplacePayments::reconcile(self::number('reservation_id',1,2147483647),ConsoleView::field($_POST,'stripe_session',191)); }
+            catch (\RuntimeException $error) { throw new \InvalidArgumentException('No se pudo consultar Stripe. El estado anterior se conserva; vuelve a intentarlo más tarde.'); }
+            ConsoleView::audit('marketplace_payment_reconciled','reservation_id='.(int)$_POST['reservation_id']);
+            return $result;
+        }
         if ($action === 'save_payment_settings') {
             ConsoleView::password();
             \App\Core\MarketplacePayments::save($_POST);
@@ -302,7 +309,7 @@ final class MarketplaceController
     public function stripeWebhook(): void
     {
         header('Content-Type: application/json');header('Cache-Control: no-store');
-        if (($_SERVER['CONTENT_TYPE']??'')!=='application/json') { http_response_code(415);echo '{"received":false}';return; }
+        if (strtolower(trim(explode(';',$_SERVER['CONTENT_TYPE']??'')[0]))!=='application/json') { http_response_code(415);echo '{"received":false}';return; }
         $body=file_get_contents('php://input',false,null,0,65537);
         try {
             \App\Core\MarketplacePayments::receive($body===false?'':$body,$_SERVER['HTTP_STRIPE_SIGNATURE']??'');
