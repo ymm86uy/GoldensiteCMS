@@ -8,8 +8,10 @@ $weatherStyle='--weather-width:'.$appearance['width'].'px;--weather-clock:'.$app
     <div class="gs-weather-clock"><span>Hora local</span><time data-gs-clock>—</time><small data-gs-zone></small></div>
     <div class="gs-weather-conditions">
         <p data-gs-weather-status role="status"><?= $weatherPreview?'Vista previa · 18 °C · Lluvia':match ($provider) { 'met'=>'Consulta el pronóstico local.', 'openweather'=>'Consulta las condiciones actuales.', default=>'Clima sin configurar.' } ?></p>
+        <?php if (!$weatherPreview): ?>
+            <button type="button" data-gs-weather-request data-provider-ready="<?= $provider!==null?'1':'0' ?>" data-csrf="<?= $weatherEscape(\App\Core\Csrf::generate()) ?>">Ver clima de mi zona</button>
+        <?php endif; ?>
         <?php if ($provider !== null && !$weatherPreview): ?>
-            <button type="button" data-gs-weather-request data-csrf="<?= $weatherEscape(\App\Core\Csrf::generate()) ?>">Ver clima de mi zona</button>
             <small>La consulta usa tu ubicación aproximada solo si das permiso.</small>
             <details class="gs-weather-credit"><summary>Datos y privacidad</summary>
             <?php if ($provider === 'met'): ?>

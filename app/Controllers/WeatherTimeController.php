@@ -9,7 +9,8 @@ final class WeatherTimeController
     {
         Auth::requireAdmin();
         $active = FrontendEngine::isModuleActive(WeatherTime::ID);
-        $contact = Settings::get('weather_met_contact', rtrim(Environment::get('APP_URL'),'/').'/contacto');
+        $defaultContact=rtrim(Environment::get('APP_URL'),'/').'/contacto';
+        $contact = Settings::get('weather_met_contact', WeatherTime::validContact($defaultContact)?$defaultContact:'');
         $notice = '';
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             RequestGuard::post();

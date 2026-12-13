@@ -23,6 +23,7 @@ function client(data, deny=false) {
         assert.equal(app.request.url,'/weather-time/current');assert.equal(app.request.headers['X-CSRF-Token'],'fixture-csrf');assert.equal(app.request.body.get('lat'),'40.1');checks++;
     }
     const denied=client({},true);await denied.click();assert.match(denied.status.textContent,/denegado/);assert.equal(denied.request,null);assert.equal(denied.widget.dataset.effect,'none');checks++;
+    const unconfigured=client({});unconfigured.button.dataset.providerReady='0';await unconfigured.click();assert.equal(unconfigured.calls,0);assert.equal(unconfigured.request,null);assert.match(unconfigured.status.textContent,/configurar el servicio/);checks++;
     const invalid=client({temperature:'bad',condition:'test',effect:'storm'});await invalid.click();assert.equal(invalid.widget.dataset.effect,'none');assert.match(invalid.status.textContent,/no está disponible/);checks++;
     const injected=client({temperature:18,condition:'<img src=x onerror=alert(1)>',effect:'"><script>'});await injected.click();assert.equal(injected.widget.dataset.effect,'none');assert.match(injected.status.textContent,/<img/);assert.equal('innerHTML' in injected.status,false);checks++;
     console.log(`OK: ${checks} comprobaciones del cliente meteorológico sin red ni ubicación real.`);

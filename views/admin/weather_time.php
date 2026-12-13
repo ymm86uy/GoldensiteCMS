@@ -25,6 +25,7 @@
                 <legend>Pronóstico sin clave</legend>
                 <input type="hidden" name="provider_settings" value="1">
                 <label>Página pública de contacto<input type="url" name="met_contact" maxlength="240" value="<?= $e($contact) ?>" placeholder="https://tusitio.com/contacto"></label>
+                <p class="nx-note">En una prueba local, introduce la dirección HTTPS pública real de tu negocio. Una dirección de tu PC como http://127.0.0.1 no identifica al sitio ante el proveedor. Activar el módulo habilita el reloj; el pronóstico requiere configurar un proveedor y aceptar sus condiciones.</p>
                 <p class="nx-note">MET Norway usa esta dirección para identificar al sitio. Revisa sus <a href="https://api.met.no/doc/TermsOfService">condiciones de uso</a> antes de activar el servicio.</p>
                 <label><input type="checkbox" name="met_enabled" value="1" <?= $provider==='met'?'checked':'' ?>> He leído y acepto las condiciones de MET Norway. Activar el pronóstico.</label>
             </fieldset>

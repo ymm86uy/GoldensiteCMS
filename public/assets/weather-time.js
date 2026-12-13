@@ -22,6 +22,7 @@
         const button = widget.querySelector('[data-gs-weather-request]');
         const status = widget.querySelector('[data-gs-weather-status]');
         button?.addEventListener('click', () => {
+            if (button.dataset.providerReady === '0') { status.textContent = 'El administrador debe configurar el servicio meteorológico para consultar el clima de tu zona.'; return; }
             if (!navigator.geolocation) { status.textContent = 'La ubicación requiere un navegador compatible y una conexión segura.'; return; }
             button.disabled = true;
             widget.dataset.effect = 'none';
