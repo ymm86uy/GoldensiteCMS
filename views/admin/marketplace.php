@@ -71,14 +71,14 @@
         <td><?= $e(['pending'=>'Pendiente','fulfilled'=>'Atendida','cancelled'=>'Cancelada'][$row['status']]??'') ?>
         <small>Pago: <?= $e(['unpaid'=>'Sin pago','preparing'=>'Preparando','pending'=>'Pendiente de confirmación','paid'=>'Verificado','review'=>'Requiere revisión'][$row['payment_status']]??'Sin pago') ?><?= $row['payment_mode']==='test'?' · PRUEBA':'' ?></small>
         <?php if ($row['commission_bps']!==null): ?><small>Comisión <?= $e(\App\Core\Money::display((int)$row['platform_commission_cents'])) ?> · vendedor <?= $e(\App\Core\Money::display((int)$row['vendor_earnings_cents'])) ?></small><?php endif; ?>
-        <?php if ($row['payment_status']==='paid'): ?><small>Liquidación: <?= $e(['held'=>'Esperando entrega confirmada','ready'=>'Lista para pagar al vendedor','paid'=>'Confirmada','queued'=>'En cola de transferencia','processing'=>'Procesando transferencia','uncertain'=>'Pendiente de conciliación','blocked'=>'Bloqueada para revisión','not_due'=>'Sin importe neto a transferir'][$row['settlement_status']]??'Revisar') ?></small><?php endif; ?>
+        <?php if ($row['payment_status']==='paid' || in_array($row['settlement_status'],['blocked','uncertain','queued','processing','not_due'],true)): ?><small>Liquidación: <?= $e(['held'=>'Esperando entrega confirmada','ready'=>'Lista para pagar al vendedor','paid'=>'Confirmada','queued'=>'En cola de transferencia','processing'=>'Procesando transferencia','uncertain'=>'Pendiente de conciliación','blocked'=>'Bloqueada para revisión','not_due'=>'Sin importe neto a transferir'][$row['settlement_status']]??'Revisar') ?></small><?php endif; ?>
         <?php if ($row['settlement_reference']): ?><small>Referencia: <?= $e($row['settlement_reference']) ?></small><?php endif; ?>
         <?php if ($row['payment_status']==='paid' && $row['settlement_attempted_at']===null && ($row['settlement_status']==='blocked' || in_array($row['settlement_job_state']??'', ['uncertain','failed'],true))): ?><form method="post" action="<?= $e($base) ?>" class="nx-mkt-form">
             <input type="hidden" name="csrf_token" value="<?= $e($csrfToken) ?>"><input type="hidden" name="reservation_id" value="<?= (int)$row['id'] ?>">
             <label>Tu contraseña administrativa<input type="password" name="current_password" autocomplete="current-password" required></label>
             <button class="nx-btn small" name="action" value="resume_settlement">Preparar liquidación tras corregir la cuenta</button>
         </form><?php endif; ?>
-        <?php if ($row['settlement_key'] && in_array($row['settlement_status'],['uncertain','processing','blocked'],true)): ?><details><summary>Consultar transferencia en Stripe</summary>
+        <?php if ($row['settlement_key'] && $row['settlement_attempted_at']!==null && in_array($row['settlement_status'],['uncertain','processing','blocked'],true)): ?><details><summary>Consultar transferencia en Stripe</summary>
         <form method="post" action="<?= $e($base) ?>" class="nx-mkt-form">
             <input type="hidden" name="csrf_token" value="<?= $e($csrfToken) ?>"><input type="hidden" name="reservation_id" value="<?= (int)$row['id'] ?>">
             <label>Identificador de transferencia<input name="transfer_reference" maxlength="191" required value="<?= $e($row['settlement_reference']??'') ?>"></label>
