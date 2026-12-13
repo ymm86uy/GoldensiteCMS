@@ -51,6 +51,7 @@ class QrGeneratorController
                     
                     <!-- Contenedor del QR Generado por JS -->
                     <div id="qr-container" style="background: #ffffff; padding: 15px; border-radius: 12px; display: inline-block; margin-bottom: 1.25rem; min-height: 250px; min-width: 250px; display: flex; align-items: center; justify-content: center;"></div>
+                    <p id="qr-status" role="status" aria-live="polite"></p>
                     
                     <a id="download-btn" href="#" download="goldensite_qr.png" style="background: #22c55e; color: #0f172a; text-decoration: none; padding: 0.75rem 1.5rem; font-weight: bold; border-radius: 6px; font-size: 0.9rem; display: inline-block;">
                         💾 Descargar Imagen PNG
@@ -67,21 +68,32 @@ class QrGeneratorController
                 const inputEl = document.getElementById('qr_content');
                 const sizeEl = document.getElementById('qr_size');
                 const downloadBtn = document.getElementById('download-btn');
+                const statusEl = document.getElementById('qr-status');
                 let qrcode = null;
 
                 function generateQR() {
                     qrContainer.innerHTML = ''; // Limpiar lienzo
+                    qrContainer.removeAttribute('title');
+                    downloadBtn.removeAttribute('href');
+                    downloadBtn.setAttribute('aria-disabled', 'true');
+                    statusEl.textContent = '';
                     const size = parseInt(sizeEl.value);
                     const text = inputEl.value.trim() || 'https://goldensitecms.com';
                     
-                    qrcode = new QRCode(qrContainer, {
+                    try {
+                        qrcode = new QRCode(qrContainer, {
                         text: text,
                         width: size,
                         height: size,
                         colorDark: "#0f172a",
                         colorLight: "#ffffff",
                         correctLevel: QRCode.CorrectLevel.H
-                    });
+                        });
+                    } catch (error) {
+                        qrContainer.innerHTML = '';
+                        statusEl.textContent = 'El contenido no cabe en este QR. Acorta el texto o el enlace.';
+                        return;
+                    }
 
                     // Extraer Base64 para el botón de descarga con un ligero retraso
                     setTimeout(() => {
@@ -93,6 +105,7 @@ class QrGeneratorController
                         } else if (canvas) {
                             downloadBtn.href = canvas.toDataURL("image/png");
                         }
+                        if (downloadBtn.hasAttribute('href')) downloadBtn.removeAttribute('aria-disabled');
                     }, 50);
                 }
 
