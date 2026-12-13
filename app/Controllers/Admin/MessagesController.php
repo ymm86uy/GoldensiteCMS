@@ -33,7 +33,7 @@ final class MessagesController
                         $state=MailTransport::send($row['email'],'Re: '.$row['subject'],$reply)?'sent':'failed';
                     }
                     $db->execute('INSERT INTO goldensite_message_replies (message_id,body,delivery_state,created_by) VALUES (?,?,?,?)',[$id,$reply,$state,Auth::id()]);
-                    if ($state==='sent') $db->execute("UPDATE goldensite_messages SET reply_message=?,status='replied',replied_at=NOW() WHERE id=?",[$reply,$id]);
+                    if ($state==='sent') $db->execute("UPDATE goldensite_messages SET status='replied' WHERE id=?",[$id]);
                     return $state;
                 });
                 $status=$state==='sent'?'Respuesta aceptada por el servidor SMTP.':($state==='failed'?'No se pudo enviar. La respuesta quedó guardada con estado de error. Revisa SMTP.':'Borrador guardado.');

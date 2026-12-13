@@ -28,6 +28,24 @@ try {
     checkInstall($db->query("SELECT setting_value FROM settings WHERE setting_key='admin_email'")->fetchColumn()==='admin-operations@example.test','Enviar una prueba cambia el correo administrativo.');
     checkInstall(!str_contains(json_encode($health),'delivery-operations@example.test'),'El diagnóstico exporta el destinatario privado.');
 } finally { proc_terminate($smtp);proc_close($smtp);$runOps(__DIR__.'/operations-cli.php',[$fixture,'smtp-clear']); }
+$supportState=$fixture.'/storage/operations-support-smtp.json';
+$supportSmtp=proc_open([PHP_BINARY,__DIR__.'/smtp-fixture.php',$supportState,'capture'],[0=>['pipe','r'],1=>['file',$fixture.'/storage/smtp-fixture.log','a'],2=>['file',$fixture.'/storage/smtp-fixture.log','a']],$pipes,$fixture,$environment);
+fclose($pipes[0]);
+try {
+    for($i=0;$i<50&&!is_file($supportState);$i++)usleep(100000);
+    $supportInfo=json_decode(file_get_contents($supportState),true,8,JSON_THROW_ON_ERROR);
+    $runOps(__DIR__.'/operations-cli.php',[$fixture,'smtp',(string)$supportInfo['port']]);
+    $db->exec("INSERT INTO goldensite_messages (name,email,subject,message) VALUES ('Support fixture','support-operations@example.test','Local support','Synthetic inquiry')");
+    $supportId=(int)$db->lastInsertId();
+    $reply=['csrf_token'=>installCsrf(installRequest('/admin/messages?id='.$supportId)),'message_id'=>$supportId,'action'=>'reply','reply_message'=>'Local support response'];
+    checkInstall(installRequest('/admin/messages?id='.$supportId,array_replace($reply,['csrf_token'=>'wrong']))['status']===403,'Se envía soporte sin CSRF.');
+    checkInstall(installRequest('/admin/messages?id='.$supportId,$reply)['status']===302,'No se registra la respuesta aceptada por SMTP.');
+    checkInstall($db->query('SELECT status FROM goldensite_messages WHERE id='.$supportId)->fetchColumn()==='replied','El mensaje enviado no queda respondido.');
+    $savedReply=$db->query('SELECT body,delivery_state FROM goldensite_message_replies WHERE message_id='.$supportId)->fetchAll(PDO::FETCH_ASSOC);
+    checkInstall(count($savedReply)===1&&$savedReply[0]===['body'=>'Local support response','delivery_state'=>'sent'],'No se conserva exactamente una respuesta enviada.');
+    for($i=0;$i<30;$i++){ $received=json_decode(file_get_contents($supportState),true);if($received['recipients'])break;usleep(100000); }
+    checkInstall($received['recipients']===['support-operations@example.test'],'Soporte envía a un destinatario incorrecto.');
+} finally { proc_terminate($supportSmtp);proc_close($supportSmtp);$runOps(__DIR__.'/operations-cli.php',[$fixture,'smtp-clear']); }
 foreach(['module-worker.php','webhook-worker.php','maintenance.php'] as $script)$runOps($fixture.'/tools/'.$script);
 $health=json_decode(installRequest('/admin/site-health?export=json')['body'],true,32,JSON_THROW_ON_ERROR);
 checkInstall(count($health['workers']??[])===3&&array_column($health['workers'],'state')===['ready','ready','ready'],'No se registran los tres trabajadores.');
