@@ -48,25 +48,46 @@ final class MarketplaceController
         $pending = $db->fetch("SELECT COUNT(*) total FROM goldensite_marketplace_reservations WHERE status='pending'");
         $reservationPage = self::page('reservation_page');
         $reservationOffset = ($reservationPage-1)*30;
-        $reservations = $db->fetchAll("SELECT r.*, u.username,j.state settlement_job_state FROM goldensite_marketplace_reservations r
-            LEFT JOIN users u ON u.id=r.buyer_id LEFT JOIN goldensite_module_jobs j ON j.dedupe_key=SHA2(CONCAT('marketplace_settle:',r.id),256)
+        $reservations = $db->fetchAll("SELECT r.*, u.username,j.state settlement_job_state,i.number invoice_number,i.mail_state invoice_mail_state,
+            (SELECT COALESCE(SUM(v.amount_cents),0) FROM goldensite_marketplace_reversals v WHERE v.reservation_id=r.id AND v.state='done') recovered_cents FROM goldensite_marketplace_reservations r
+            LEFT JOIN users u ON u.id=r.buyer_id LEFT JOIN goldensite_marketplace_invoices i ON i.reservation_id=r.id LEFT JOIN goldensite_module_jobs j ON j.dedupe_key=SHA2(CONCAT('marketplace_settle:',r.id),256)
             ORDER BY (r.status='pending') DESC,r.id DESC LIMIT 31 OFFSET $reservationOffset");
         $hasMoreReservations = count($reservations)>30;
         $reservations = array_slice($reservations,0,30);
+        $reversals=[];
+        if ($reservations) {
+            $ids=array_column($reservations,'id');$placeholders=implode(',',array_fill(0,count($ids),'?'));
+            foreach ($db->fetchAll("SELECT v.*,j.state job_state FROM goldensite_marketplace_reversals v LEFT JOIN goldensite_module_jobs j ON j.dedupe_key=SHA2(CONCAT('marketplace_reverse:',v.id),256) WHERE v.reservation_id IN ($placeholders) ORDER BY v.created_at DESC,v.id LIMIT 300",$ids) as $reversal) $reversals[$reversal['reservation_id']][]=$reversal;
+        }
         $history = $db->fetchAll('SELECT o.id,o.total_amount,o.quantity,o.status,o.created_at,p.title
             FROM goldensite_marketplace_orders o LEFT JOIN goldensite_marketplace_products p ON p.id=o.product_id ORDER BY o.id DESC LIMIT 20');
         $links = $this->footer($db);
         $commissionRate = \App\Core\Settings::get('marketplace_commission_percent','0.00');
         $commissionPreview = \App\Core\MarketplaceCommission::quote(10000, \App\Core\MarketplaceCommission::rate($commissionRate));
         $paymentConfig = \App\Core\MarketplacePayments::configuration();
+        $invoiceConfig = \App\Core\MarketplaceInvoices::configuration();
         $payoutAccounts = $db->fetchAll("SELECT vendor_id,payout_method,account_details FROM goldensite_vendor_payout_accounts WHERE payout_method IN ('stripe_test','stripe_live') ORDER BY vendor_id,id");
         $settlementJobs = \App\Core\ModuleJobs::counts('marketplace-settlements');
-        ConsoleView::render('marketplace', compact('base','error','notice','q','page','hasNext','products','vendors','categories','edit','counts','pending','reservations','reservationPage','hasMoreReservations','history','links','commissionRate','commissionPreview','paymentConfig','payoutAccounts','settlementJobs'), 'Goldensite Marketplace');
+        ConsoleView::render('marketplace', compact('base','error','notice','q','page','hasNext','products','vendors','categories','edit','counts','pending','reservations','reversals','reservationPage','hasMoreReservations','history','links','commissionRate','commissionPreview','paymentConfig','invoiceConfig','payoutAccounts','settlementJobs'), 'Goldensite Marketplace');
     }
 
     private function manage(Database $db): string
     {
         $action = ConsoleView::field($_POST,'action',32);
+        if ($action==='retry_invoice_mail') {
+            ConsoleView::password();if (($_POST['delivery_checked']??'')!=='1') throw new \InvalidArgumentException('Comprueba primero que el correo no se recibió.');
+            \App\Core\MarketplaceInvoices::retryMail(self::number('reservation_id',1,2147483647));ConsoleView::audit('marketplace_invoice_mail_retry');return 'El mismo documento quedó preparado para reenviar.';
+        }
+        if ($action==='save_invoice_policy') {
+            ConsoleView::password();\App\Core\MarketplaceInvoices::save($_POST);ConsoleView::audit('marketplace_invoice_policy');return 'Facturación guardada. Las compras anteriores conservan sus datos.';
+        }
+        if (in_array($action,['retry_reversal','reconcile_reversal'],true)) {
+            ConsoleView::password();$key=ConsoleView::field($_POST,'reversal_id',32);
+            if (!preg_match('/^[a-f0-9]{32}$/D',$key)) throw new \InvalidArgumentException('Reversión no válida.');
+            if ($action==='retry_reversal') \App\Core\MarketplaceSettlements::retryReversal($key);
+            else \App\Core\MarketplaceSettlements::reconcileReversal($key,ConsoleView::field($_POST,'reversal_reference',191));
+            ConsoleView::audit('marketplace_'.$action);return 'Recuperación del vendedor actualizada. Revisa el estado confirmado.';
+        }
         if ($action === 'resume_settlement') {
             ConsoleView::password();
             \App\Core\MarketplaceSettlements::resume(self::number('reservation_id',1,2147483647));
@@ -207,7 +228,8 @@ final class MarketplaceController
             $path = dirname(__DIR__,3).'/public'.$image;
             if (!UploadGuard::move($temporary,$path)) throw new \InvalidArgumentException('No se pudo guardar la imagen.');
         }
-        $values = [$vendor,$title,trim($description),$category,$image,Money::decimal($price),$stock,$status];
+        $exempt=($_POST['tax_exempt']??'0')==='1'?1:0;$shipping=Money::cents($_POST['shipping_price']??'0.00');
+        $values = [$vendor,$title,trim($description),$category,$image,Money::decimal($price),$stock,$status,$exempt,$shipping];
         try {
             if ($id) {
                 $originalStock = self::number('original_stock',0,2147483647);
@@ -218,14 +240,14 @@ final class MarketplaceController
                     if (!$current || (int)$current['stock'] !== $originalStock) {
                         throw new \InvalidArgumentException('El stock cambió mientras editabas. Abre el producto de nuevo.');
                     }
-                    $db->execute('UPDATE goldensite_marketplace_products SET vendor_id=?,title=?,description=?,category=?,image_url=?,price=?,stock=?,status=? WHERE id=?',[...$values,$id]);
+                    $db->execute('UPDATE goldensite_marketplace_products SET vendor_id=?,title=?,description=?,category=?,image_url=?,price=?,stock=?,status=?,tax_exempt=?,shipping_cents=? WHERE id=?',[...$values,$id]);
                     $pdo->commit();
                 } catch (\Throwable $error) {
                     $pdo->rollBack();
                     throw $error;
                 }
             } else {
-                $db->execute('INSERT INTO goldensite_marketplace_products (vendor_id,title,description,category,image_url,price,stock,status,slug) VALUES (?,?,?,?,?,?,?,?,?)',[...$values,self::slug($title)]);
+                $db->execute('INSERT INTO goldensite_marketplace_products (vendor_id,title,description,category,image_url,price,stock,status,tax_exempt,shipping_cents,slug) VALUES (?,?,?,?,?,?,?,?,?,?,?)',[...$values,self::slug($title)]);
             }
         } catch (\Throwable $error) {
             if ($path !== null) @unlink($path);
@@ -238,6 +260,14 @@ final class MarketplaceController
     public function publicStore(): void
     {
         header('Cache-Control: private, no-store');
+        if (isset($_GET['invoice'])) {
+            Auth::requireAuth();$id=filter_var($_GET['invoice'],FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+            $invoice=$id?Database::getInstance()->fetch('SELECT i.* FROM goldensite_marketplace_invoices i JOIN goldensite_marketplace_reservations r ON r.id=i.reservation_id WHERE i.reservation_id=? AND r.buyer_id=?',[$id,Auth::id()]):null;
+            if (!$invoice && $id && \App\Core\IdentityAccess::superuser()) { Auth::requireAdmin();$invoice=Database::getInstance()->fetch('SELECT * FROM goldensite_marketplace_invoices WHERE reservation_id=?',[$id]); }
+            if (!$invoice) { http_response_code(404);echo 'Factura no disponible.';return; }
+            if (!RateLimiter::consume('marketplace-invoice:'.Auth::id(),10,60)) { http_response_code(429);echo 'Espera antes de descargar otra factura.';return; }
+            $pdf=\App\Core\MarketplaceInvoices::pdf($invoice);header('Content-Type: application/pdf');header('Content-Disposition: attachment; filename="'.$invoice['number'].'.pdf"');header('X-Content-Type-Options: nosniff');header('Content-Length: '.strlen($pdf));echo $pdf;return;
+        }
         $available = FrontendEngine::isModuleActive('marketplace');
         $siteTitle = 'Goldensite Marketplace';
         $error = '';
@@ -255,6 +285,7 @@ final class MarketplaceController
         $sort = is_string($_GET['sort'] ?? null) ? $_GET['sort'] : '';
         $hasNext = false;
         $paymentConfig = \App\Core\MarketplacePayments::configuration();
+        $invoiceConfig = \App\Core\MarketplaceInvoices::configuration();
         if (!$available) {
             http_response_code(403);
         } else {
@@ -266,7 +297,7 @@ final class MarketplaceController
                     if (!RateLimiter::consume('marketplace:'.$buyer,20,300)) throw new \InvalidArgumentException('Espera unos minutos antes de volver a intentar.');
                     $action = ConsoleView::field($_POST,'action',32);
                     if ($action === 'reserve') {
-                        $id = MarketplaceReservations::reserve((int)$buyer,self::number('product_id',1,2147483647),self::number('quantity',1,20),ConsoleView::field($_POST,'request_token',32));
+                        $id = MarketplaceReservations::reserve((int)$buyer,self::number('product_id',1,2147483647),self::number('quantity',1,20),ConsoleView::field($_POST,'request_token',32),$_POST);
                         $_SESSION['marketplace_notice'] = 'Reserva #'.$id.' registrada.';
                     } elseif ($action === 'cancel') {
                         MarketplaceReservations::resolve(self::number('reservation_id',1,2147483647),'cancelled',(int)$buyer);
@@ -298,7 +329,7 @@ final class MarketplaceController
             $links = $this->footer($db);
             if ($tab === 'orders' && $buyer) {
                 $offset = ($page-1)*20;
-                $orders = $db->fetchAll("SELECT * FROM goldensite_marketplace_reservations WHERE buyer_id=? ORDER BY id DESC LIMIT 21 OFFSET $offset",[$buyer]);
+                $orders = $db->fetchAll("SELECT r.*,i.number invoice_number FROM goldensite_marketplace_reservations r LEFT JOIN goldensite_marketplace_invoices i ON i.reservation_id=r.id WHERE r.buyer_id=? ORDER BY r.id DESC LIMIT 21 OFFSET $offset",[$buyer]);
                 $hasNext = count($orders)>20;
                 $orders = array_slice($orders,0,20);
             } elseif (isset($_GET['product_id'])) {

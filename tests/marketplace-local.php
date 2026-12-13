@@ -1,8 +1,11 @@
 <?php
 // Reuses tests/marketplace.php against an isolated native Commercial installation.
-foreach(['app/Core/MarketplaceCommission.php','app/Core/MarketplacePayments.php','app/Core/MarketplaceSettlements.php','app/Core/ModuleJobs.php','app/Core/StripeCheckout.php','app/Core/MarketplaceReservations.php','app/Core/SafeHttp.php','app/Core/Router.php','app/Middleware/MaintenanceMiddleware.php','routes/modules.php','modules/GoldensiteMarketplace/Controllers/MarketplaceController.php','public/assets/marketplace.css','views/marketplace/store.php','views/admin/marketplace.php'] as $path)checkInstall(copy($root.'/'.$path,$fixture.'/'.$path),'Marketplace existente: '.$path);
-App\Core\SchemaMigrator::migrate($db,file_get_contents($root.'/database/schema.sql'),['goldensite_marketplace_reservations','goldensite_marketplace_payment_checks']);
-checkInstall(App\Core\SchemaMigrator::migrate($db,file_get_contents($root.'/database/schema.sql'),['goldensite_marketplace_reservations','goldensite_marketplace_payment_checks'])===[],'Migración de pagos repetible sin duplicar columnas');
+foreach(['composer.json','composer.lock','app/Core/MarketplaceInvoices.php','app/Core/MailTransport.php','views/marketplace/invoice.php','app/Core/MarketplaceCommission.php','app/Core/MarketplacePayments.php','app/Core/MarketplaceSettlements.php','app/Core/ModuleJobs.php','app/Core/StripeCheckout.php','app/Core/MarketplaceReservations.php','app/Core/SafeHttp.php','app/Core/Router.php','app/Middleware/MaintenanceMiddleware.php','routes/modules.php','modules/GoldensiteMarketplace/Controllers/MarketplaceController.php','public/assets/marketplace.css','views/marketplace/store.php','views/admin/marketplace.php'] as $path)checkInstall(copy($root.'/'.$path,$fixture.'/'.$path),'Marketplace existente: '.$path);
+$composer=getenv('GOLDENSITE_TEST_COMPOSER');if (!is_string($composer)||!is_file($composer)) throw new RuntimeException('Indica Composer para verificar el PDF en la instalación aislada.');
+$dependencyProcess=proc_open([PHP_BINARY,$composer,'install','--no-dev','--no-interaction','--no-progress','--no-scripts'],[0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']],$dependencyPipes,$fixture);if(!is_resource($dependencyProcess))throw new RuntimeException('Composer no disponible');fclose($dependencyPipes[0]);$dependencyOut=stream_get_contents($dependencyPipes[1]);$dependencyErr=stream_get_contents($dependencyPipes[2]);fclose($dependencyPipes[1]);fclose($dependencyPipes[2]);checkInstall(proc_close($dependencyProcess)===0,'Dependencias PDF verificadas: '.$dependencyErr);
+$marketTables=['goldensite_marketplace_products','goldensite_marketplace_reservations','goldensite_marketplace_payment_checks','goldensite_marketplace_reversals','goldensite_marketplace_invoices'];
+App\Core\SchemaMigrator::migrate($db,file_get_contents($root.'/database/schema.sql'),$marketTables);
+checkInstall(App\Core\SchemaMigrator::migrate($db,file_get_contents($root.'/database/schema.sql'),$marketTables)===[],'Migración de pagos repetible sin duplicar columnas');
 installRequest('/login',['csrf_token'=>installCsrf(installRequest('/login')),'email'=>'owner@example.test','password'=>$password]);
 checkInstall(installRequest('/admin/marketplace')['status']===403,'Marketplace exige su licencia');
 $opts=['private_key_type'=>OPENSSL_KEYTYPE_EC,'curve_name'=>'prime256v1'];if(is_file($ssl=dirname(PHP_BINARY).'/extras/ssl/openssl.cnf'))$opts['config']=$ssl;$key=openssl_pkey_new($opts);if(!$key||!openssl_pkey_export($key,$private,null,$opts))throw new RuntimeException('No se pudo preparar la identidad temporal');file_put_contents($fixture.'/config/license-public.pem',openssl_pkey_get_details($key)['key']);if(is_file($fixture.'/config/catalog-policy.nfx'))unlink($fixture.'/config/catalog-policy.nfx');
@@ -41,5 +44,16 @@ if(!is_resource($payoutProcess))throw new RuntimeException('No se pudo iniciar l
 fclose($payoutPipes[0]);$payoutResult=stream_get_contents($payoutPipes[1]);$payoutErrors=stream_get_contents($payoutPipes[2]);fclose($payoutPipes[1]);fclose($payoutPipes[2]);$payoutExit=proc_close($payoutProcess);
 checkInstall($payoutExit===0&&preg_match('/SETTLEMENT_CHECKS=([0-9]+)/',$payoutResult,$payoutMatch)===1,'Liquidaciones aisladas: '.$payoutErrors);
 $checks+=(int)$payoutMatch[1];
+$invoiceId=(int)$db->query('SELECT reservation_id FROM goldensite_marketplace_invoices ORDER BY reservation_id DESC LIMIT 1')->fetchColumn();
+$cookie=$adminCookie;$pdfResponse=installRequest('/marketplace?invoice='.$invoiceId);
+checkInstall($pdfResponse['status']===200&&str_starts_with($pdfResponse['body'],'%PDF-')&&stripos($pdfResponse['headers'],'application/pdf')!==false,'Factura PDF disponible para su comprador');
+checkInstall(str_contains(installRequest('/marketplace?tab=orders')['body'],'Descargar factura PDF'),'Historial de compras enlaza el PDF');
+$invoiceSettings=['action'=>'save_invoice_policy','invoice_enabled'=>'1','tax_country'=>'UY','tax_mode'=>'added','tax_rate'=>'22.00','invoice_issuer'=>'Emisor de prueba','invoice_document'=>'DEMO','invoice_address'=>'Prueba','current_password'=>$password];
+checkInstall(installRequest('/admin/marketplace',['csrf_token'=>'invalid']+$invoiceSettings)['status']===403,'Facturación requiere CSRF');
+$cookie=$members['bob']['cookie'];checkInstall(installRequest('/marketplace?invoice='.$invoiceId)['status']===404,'Otra cuenta no puede descargar documento ajeno');
+$deniedInvoice=installRequest('/admin/marketplace',['csrf_token'=>installCsrf(installRequest('/marketplace'))]+$invoiceSettings);
+checkInstall(in_array($deniedInvoice['status'],[302,403],true),'Cliente no configura facturación HTTP '.$deniedInvoice['status']);
+checkInstall($db->query("SELECT setting_value FROM settings WHERE setting_key='marketplace_tax_rate'")->fetchColumn()==='5.00','Acceso denegado conserva configuración de IVA');
+$cookie=$fixture.'/storage/invoice-guest.cookie';checkInstall(installRequest('/marketplace?invoice='.$invoiceId)['status']===302,'Visitante sin sesión no accede a factura');$cookie=$adminCookie;
 checkInstall($commerceBefore===$db->query('SELECT * FROM goldensite_products')->fetchAll(),'Marketplace no modifica el catálogo de Commerce');
 checkInstall(!preg_match('/PHP (?:Warning|Fatal error)|PDOException|Deprecated:/',file_get_contents($log)),'Registro de Marketplace sin errores');

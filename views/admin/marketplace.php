@@ -28,6 +28,8 @@
         <label>Vendedor<select name="vendor_id" required><option value="">Seleccionar</option><?php foreach ($vendors as $vendor): ?><option value="<?= (int)$vendor['id'] ?>" <?= ($edit['vendor_id']??null)===$vendor['id']?'selected':'' ?>><?= $e($vendor['store_name']) ?></option><?php endforeach; ?></select></label>
         <label>Categoría<select name="category"><?php foreach ($categories as $category): ?><option <?= ($edit['category']??'General')===$category['name']?'selected':'' ?>><?= $e($category['name']) ?></option><?php endforeach; ?></select></label>
         <div class="nx-mkt-fields"><label>Precio (USD)<input name="price" type="number" min="0.01" max="999999.99" step="0.01" required value="<?= $e($edit['price']??'') ?>"></label><label>Stock disponible<input name="stock" type="number" min="0" max="1000000" required value="<?= (int)($edit['stock']??0) ?>"></label></div>
+        <label><input type="checkbox" name="tax_exempt" value="1" <?= !empty($edit['tax_exempt'])?'checked':'' ?>>Artículo exento de IVA</label>
+        <label>Envío / Delivery por pedido (USD, importe final sin IVA adicional)<input name="shipping_price" type="number" min="0" max="999999.99" step="0.01" value="<?= $e(\App\Core\Money::decimal((int)($edit['shipping_cents']??0))) ?>"></label>
         <label>Estado<select name="status"><?php foreach (['draft'=>'Borrador','published'=>'Publicado','out_of_stock'=>'Agotado'] as $key=>$label): ?><option value="<?= $key ?>" <?= ($edit['status']??'draft')===$key?'selected':'' ?>><?= $label ?></option><?php endforeach; ?></select></label>
         <label>Descripción<textarea name="description" maxlength="3000" rows="3"><?= $e($edit['description']??'') ?></textarea></label>
         <label>Dirección de imagen<input name="image_url" maxlength="255" value="<?= $e($edit['image_url']??'') ?>"></label>
@@ -73,7 +75,19 @@
         <?php if ($row['commission_bps']!==null): ?><small>Comisión <?= $e(\App\Core\Money::display((int)$row['platform_commission_cents'])) ?> · vendedor <?= $e(\App\Core\Money::display((int)$row['vendor_earnings_cents'])) ?></small><?php endif; ?>
         <?php if ($row['payment_status']==='paid' || in_array($row['settlement_status'],['paid','blocked','uncertain','queued','processing','not_due'],true)): ?><small>Liquidación: <?= $e(['held'=>'Esperando entrega confirmada','ready'=>'Lista para pagar al vendedor','paid'=>'Confirmada','queued'=>'En cola de transferencia','processing'=>'Procesando transferencia','uncertain'=>'Pendiente de conciliación','blocked'=>'Bloqueada para revisión','not_due'=>'Sin importe neto a transferir'][$row['settlement_status']]??'Revisar') ?></small><?php endif; ?>
         <?php if ($row['settlement_reference']): ?><small>Referencia: <?= $e($row['settlement_reference']) ?></small><?php endif; ?>
-        <?php if ($row['payment_status']==='review' && $row['settlement_status']==='paid'): ?><p class="nx-mkt-note" role="status">Revisión financiera pendiente: la liquidación ya fue enviada al vendedor. Revisa el cargo y la transferencia en el panel del proveedor. Un reembolso o disputa no recupera automáticamente esa transferencia; el CMS no ha registrado una reversión.</p><?php endif; ?>
+        <?php if ($row['invoice_number']): ?><small><a href="/marketplace?invoice=<?= (int)$row['id'] ?>">Factura PDF <?= $e($row['invoice_number']) ?></a> · correo: <?= $e(['queued'=>'pendiente','sending'=>'entrega por comprobar','sent'=>'aceptado por el servidor de correo','uncertain'=>'entrega por comprobar'][$row['invoice_mail_state']]??'revisar') ?></small>
+            <?php if (in_array($row['invoice_mail_state'],['sending','uncertain'],true)): ?><details><summary>Revisar entrega del correo</summary><p>Una respuesta perdida no demuestra que el destinatario no lo recibió. Comprueba el buzón y los registros SMTP antes de reenviar para evitar duplicados.</p><form method="post" action="<?= $e($base) ?>" class="nx-mkt-form"><input type="hidden" name="csrf_token" value="<?= $e($csrfToken) ?>"><input type="hidden" name="action" value="retry_invoice_mail"><input type="hidden" name="reservation_id" value="<?= (int)$row['id'] ?>"><label><input type="checkbox" name="delivery_checked" value="1" required>Comprobé que la factura no se recibió</label><label>Tu contraseña administrativa<input type="password" name="current_password" required autocomplete="current-password"></label><button class="nx-btn small">Preparar reenvío</button></form></details><?php endif; ?>
+        <?php endif; ?>
+        <?php if ($row['payment_status']==='review' && $row['settlement_status']==='paid'): ?><p class="nx-mkt-note" role="status">Revisión financiera: liquidación enviada. Reembolsado al comprador: <?= $e(\App\Core\Money::display((int)$row['refunded_cents'])) ?>. Recuperado del vendedor: <?= $e(\App\Core\Money::display((int)$row['recovered_cents'])) ?>. El cobro conserva su revisión; la recuperación solo se confirma con el proveedor.</p><?php endif; ?>
+        <?php foreach (($reversals[$row['id']]??[]) as $reversal): ?><details><summary>Recuperación <?= $e(['queued'=>'en cola','processing'=>'en proceso','uncertain'=>'pendiente de conciliación','blocked'=>'requiere revisión','done'=>'confirmada'][$reversal['state']]??'requiere revisión') ?> · objetivo <?= $e(\App\Core\Money::display((int)$reversal['target_cents'])) ?></summary>
+            <p>Devolución acumulada: <?= $e(\App\Core\Money::display((int)$reversal['refund_cents'])) ?>. <?= $reversal['reference']?'Referencia: '.$e($reversal['reference']):'Sin referencia confirmada.' ?></p>
+            <?php if ($reversal['state']!=='done'): ?><form method="post" action="<?= $e($base) ?>" class="nx-mkt-form">
+                <input type="hidden" name="csrf_token" value="<?= $e($csrfToken) ?>"><input type="hidden" name="reversal_id" value="<?= $e($reversal['id']) ?>">
+                <label>Tu contraseña administrativa<input type="password" name="current_password" autocomplete="current-password" required></label>
+                <?php if ($reversal['attempted_at']!==null): ?><label>Referencia de reversión del proveedor<input name="reversal_reference" maxlength="191"></label><button class="nx-btn small" name="action" value="reconcile_reversal">Consultar reversión existente</button><?php endif; ?>
+                <?php if (in_array($reversal['job_state'],['failed','cancelled','uncertain'],true) && ($reversal['attempted_at']===null || strtotime($reversal['attempted_at'].' UTC')>=time()-79200)): ?><button class="nx-btn small" name="action" value="retry_reversal">Reintentar la misma recuperación</button><?php endif; ?>
+            </form><?php endif; ?>
+        </details><?php endforeach; ?>
         <?php if ($row['payment_status']==='paid' && $row['settlement_attempted_at']===null && ($row['settlement_status']==='blocked' || in_array($row['settlement_job_state']??'', ['uncertain','failed'],true))): ?><form method="post" action="<?= $e($base) ?>" class="nx-mkt-form">
             <input type="hidden" name="csrf_token" value="<?= $e($csrfToken) ?>"><input type="hidden" name="reservation_id" value="<?= (int)$row['id'] ?>">
             <label>Tu contraseña administrativa<input type="password" name="current_password" autocomplete="current-password" required></label>
@@ -100,9 +114,9 @@
             <label>Tu contraseña administrativa<input type="password" name="current_password" autocomplete="current-password" required></label>
             <button class="nx-btn small" name="action" value="<?= $row['payment_status']==='pending'?'confirm_bank':'record_settlement' ?>"><?= $row['payment_status']==='pending'?'Confirmar ingreso recibido':'Registrar pago al vendedor ya realizado' ?></button>
         </form><?php endif; ?>
-        <?php if ($row['status']==='pending'): ?><form method="post" action="<?= $e($base) ?>" class="nx-mkt-inline">
+        <?php if ($row['status']==='pending' && in_array($row['payment_status'],['unpaid','paid'],true)): ?><form method="post" action="<?= $e($base) ?>" class="nx-mkt-inline">
             <input type="hidden" name="csrf_token" value="<?= $e($csrfToken) ?>"><input type="hidden" name="action" value="resolve_reservation"><input type="hidden" name="reservation_id" value="<?= (int)$row['id'] ?>">
-            <button class="nx-btn small" name="status" value="fulfilled">Atender</button><button class="nx-btn small" name="status" value="cancelled">Cancelar</button>
+            <button class="nx-btn small" name="status" value="fulfilled">Atender</button><?php if ($row['payment_status']==='unpaid'): ?><button class="nx-btn small" name="status" value="cancelled">Cancelar</button><?php endif; ?>
         </form><?php endif; ?></td>
     </tr><?php endforeach; ?>
     <?php if (!$reservations): ?><tr><td colspan="5">Las reservas de la tienda aparecerán aquí.</td></tr><?php endif; ?>
@@ -121,6 +135,21 @@
     </details><?php endif; ?>
 </section>
 <div class="nx-mkt-workspace" id="mkt-ajustes">
+    <section class="nx-mkt-panel"><h2>Facturas, IVA y entrega</h2>
+        <p>Configura el emisor y el IVA aplicable a esta instalación. Cada producto puede ser exento y tener un coste de entrega. El envío es un importe final separado, sin IVA adicional. La comisión se calcula sobre el total cobrado, como en las compras existentes.</p>
+        <form method="post" action="<?= $e($base) ?>" class="nx-mkt-form">
+            <input type="hidden" name="csrf_token" value="<?= $e($csrfToken) ?>"><input type="hidden" name="action" value="save_invoice_policy">
+            <label><input type="checkbox" name="invoice_enabled" value="1" <?= $invoiceConfig['enabled']?'checked':'' ?>>Solicitar datos del cliente y emitir factura PDF tras confirmar el pago</label>
+            <label>Nombre legal del emisor<input name="invoice_issuer" maxlength="150" value="<?= $e($invoiceConfig['issuer']) ?>"></label>
+            <label>Documento fiscal del emisor<input name="invoice_document" maxlength="80" value="<?= $e($invoiceConfig['document']) ?>"></label>
+            <label>Dirección del emisor<input name="invoice_address" maxlength="255" value="<?= $e($invoiceConfig['address']) ?>"></label>
+            <label>País fiscal (dos letras, por ejemplo UY)<input name="tax_country" maxlength="2" value="<?= $e($invoiceConfig['country']) ?>"></label>
+            <label>IVA (%)<input name="tax_rate" type="number" min="0" max="100" step="0.01" value="<?= $e($invoiceConfig['rate']) ?>"></label>
+            <label>Tratamiento de los precios<select name="tax_mode"><option value="included" <?= $invoiceConfig['mode']==='included'?'selected':'' ?>>Incluyen IVA</option><option value="added" <?= $invoiceConfig['mode']==='added'?'selected':'' ?>>Añadir IVA al precio</option></select></label>
+            <p>Las tasas y exenciones deben corresponder a tu país. Este documento comercial no incorpora certificación fiscal electrónica. Las reservas anteriores conservan sus importes; no se inventan documentos de clientes que no los proporcionaron.</p>
+            <label>Tu contraseña administrativa<input type="password" name="current_password" autocomplete="current-password" required></label><button class="nx-btn primary">Guardar facturación</button>
+        </form>
+    </section>
     <section class="nx-mkt-panel" id="mkt-pagos"><h2>Método de pago</h2>
         <form method="post" action="<?= $e($base) ?>" class="nx-mkt-form" autocomplete="off">
             <input type="hidden" name="csrf_token" value="<?= $e($csrfToken) ?>">

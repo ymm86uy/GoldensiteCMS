@@ -157,11 +157,17 @@ final class MarketplacePayments
             if ($row['payment_provider']!=='stripe' || $event['livemode']!==($row['payment_mode']==='live')) throw new \InvalidArgumentException('Entorno de pago incorrecto.');
             if ($review) {
                 $db->execute("UPDATE goldensite_marketplace_reservations SET payment_status='review' WHERE id=?",[$row['id']]);
+                if ($type==='charge.refunded' && is_int($object['amount_refunded']??null) && $object['amount_refunded']>0 && $object['amount_refunded']<=(int)$row['total_cents']) {
+                    $db->execute('UPDATE goldensite_marketplace_reservations SET refunded_cents=GREATEST(refunded_cents,?) WHERE id=?',[$object['amount_refunded'],$row['id']]);
+                    $row=$db->fetch('SELECT * FROM goldensite_marketplace_reservations WHERE id=?',[$row['id']]);
+                    MarketplaceSettlements::queueReversal($row);
+                }
             } elseif (in_array($type,['checkout.session.completed','checkout.session.async_payment_succeeded'],true) && ($object['payment_status']??null)==='paid') {
                 if ($row['payment_status']==='review') { $pdo->commit();return; }
                 $intent=$object['payment_intent']??null;
                 if (!is_string($intent) || !preg_match('/^pi_[A-Za-z0-9_]{8,190}$/D',$intent)) throw new \InvalidArgumentException('Pago sin identificador válido.');
                 $db->execute("UPDATE goldensite_marketplace_reservations SET payment_status=?,payment_reference=?,payment_intent=?,payment_verified_at=COALESCE(payment_verified_at,CURRENT_TIMESTAMP) WHERE id=?",[$needsReview?'review':'paid',$object['id'],$intent,$row['id']]);
+                MarketplaceInvoices::issue((int)$row['id']);
             } elseif (in_array($type,['checkout.session.expired','checkout.session.async_payment_failed'],true) && in_array($row['payment_status'],['preparing','pending'],true)) {
                 $db->execute("UPDATE goldensite_marketplace_reservations SET payment_status='unpaid',payment_reference=NULL,payment_token=NULL,payment_url=NULL WHERE id=?",[$row['id']]);
             }
@@ -203,6 +209,7 @@ final class MarketplacePayments
             if (!$row) throw new \InvalidArgumentException('Reserva inexistente.');
             if ($action==='confirm_bank' && $row['payment_provider']==='bank_transfer' && $row['payment_status']==='pending' && $row['status']==='pending') {
                 $db->execute("UPDATE goldensite_marketplace_reservations SET payment_status='paid',payment_reference=?,payment_verified_at=CURRENT_TIMESTAMP WHERE id=?",[$reference,$id]);
+                MarketplaceInvoices::issue($id);
             } elseif ($action==='record_settlement' && $row['payment_status']==='paid' && $row['settlement_status']==='ready' && $row['delivery_confirmed_at']!==null && $row['settlement_key']===null) {
                 $db->execute("UPDATE goldensite_marketplace_reservations SET settlement_status='paid',settlement_reference=? WHERE id=?",[$reference,$id]);
             } else throw new \InvalidArgumentException('La operación ya se registró o el pago no está listo.');

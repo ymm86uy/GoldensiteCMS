@@ -928,6 +928,8 @@ CREATE TABLE IF NOT EXISTS goldensite_marketplace_products (
   `image_url` varchar(255) DEFAULT '',
   `slug` varchar(150) NOT NULL,
   `price` decimal(10,2) NOT NULL DEFAULT 0.00,
+  tax_exempt TINYINT NOT NULL DEFAULT 0,
+  shipping_cents INT NOT NULL DEFAULT 0,
   `stock` int(11) NOT NULL DEFAULT 0,
   `status` enum('draft','published','out_of_stock') DEFAULT 'published',
   `created_at` datetime DEFAULT current_timestamp(),
@@ -965,6 +967,8 @@ CREATE TABLE IF NOT EXISTS goldensite_marketplace_reservations (
   settlement_destination VARCHAR(191) NULL,
   settlement_attempted_at DATETIME NULL,
   settlement_charge VARCHAR(191) NULL,
+  refunded_cents INT NOT NULL DEFAULT 0,
+  billing_snapshot LONGTEXT NULL,
   status VARCHAR(16) NOT NULL DEFAULT 'pending',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX marketplace_buyer (buyer_id,id),
@@ -1564,4 +1568,29 @@ CREATE TABLE IF NOT EXISTS goldensite_commerce_checkouts (
     cart_hash CHAR(64) NOT NULL,
     order_id INT NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+
+CREATE TABLE IF NOT EXISTS goldensite_marketplace_reversals (
+  id CHAR(32) NOT NULL,
+  reservation_id INT NOT NULL,
+  refund_cents INT NOT NULL,
+  target_cents INT NOT NULL,
+  amount_cents INT NULL,
+  state VARCHAR(16) NOT NULL DEFAULT 'queued',
+  reference VARCHAR(191) NULL,
+  attempted_at DATETIME NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY marketplace_refund_target (reservation_id,refund_cents)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS goldensite_marketplace_invoices (
+  reservation_id INT NOT NULL,
+  number VARCHAR(64) NOT NULL,
+  snapshot LONGTEXT NOT NULL,
+  mail_state VARCHAR(16) NOT NULL DEFAULT 'queued',
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (reservation_id),
+  UNIQUE KEY marketplace_invoice_number (number)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

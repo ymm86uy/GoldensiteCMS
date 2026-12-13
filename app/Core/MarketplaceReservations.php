@@ -3,7 +3,7 @@ namespace App\Core;
 
 final class MarketplaceReservations
 {
-    public static function reserve(int $buyer, int $product, int $quantity, string $token): int
+    public static function reserve(int $buyer, int $product, int $quantity, string $token,array $billing=[]): int
     {
         if ($buyer < 1 || $quantity < 1 || $quantity > 20 || !preg_match('/^[a-f0-9]{32}$/D', $token)) {
             throw new \InvalidArgumentException('Revisa la cantidad y vuelve a abrir la ficha del producto.');
@@ -35,9 +35,11 @@ final class MarketplaceReservations
             if ($unit < 1) {
                 throw new \InvalidArgumentException('El precio requiere revisión de administración.');
             }
+            $snapshot=MarketplaceInvoices::snapshot($item,$quantity,$billing);
+            $total=$snapshot['totals']['total_cents']??$unit*$quantity;
             $db->execute('INSERT INTO goldensite_marketplace_reservations
-                (request_token,buyer_id,product_id,vendor_id,product_title,store_name,quantity,total_cents)
-                VALUES (?,?,?,?,?,?,?,?)', [$token,$buyer,$product,$item['vendor_id'],$item['title'],$item['store_name'],$quantity,$unit*$quantity]);
+                (request_token,buyer_id,product_id,vendor_id,product_title,store_name,quantity,total_cents,billing_snapshot)
+                VALUES (?,?,?,?,?,?,?,?,?)', [$token,$buyer,$product,$item['vendor_id'],$item['title'],$item['store_name'],$quantity,$total,$snapshot===null?null:json_encode($snapshot,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR)]);
             $id = (int)$db->lastInsertId();
             $db->execute('UPDATE goldensite_marketplace_products SET stock=stock-? WHERE id=?', [$quantity,$product]);
             $pdo->commit();

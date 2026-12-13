@@ -87,6 +87,19 @@ final class StripeCheckout
         return $this->request('/v1/transfers/'.$id,$configuration,'GET');
     }
 
+    public function reverseTransfer(array $row,array $reversal,array $configuration): array
+    {
+        if (!preg_match('/^tr_[A-Za-z0-9_]{8,190}$/D',$row['settlement_reference'])) throw new \InvalidArgumentException('Transferencia no válida.');
+        return $this->request('/v1/transfers/'.$row['settlement_reference'].'/reversals',$configuration,'POST',[
+            'amount'=>(int)$reversal['amount_cents'],'metadata'=>['reservation_id'=>(string)$row['id'],'reversal_key'=>$reversal['id']]],'marketplace-reversal-'.$reversal['id']);
+    }
+
+    public function retrieveReversal(string $transfer,string $reference,array $configuration): array
+    {
+        if (!preg_match('/^tr_[A-Za-z0-9_]{8,190}$/D',$transfer) || !preg_match('/^trr_[A-Za-z0-9_]{8,190}$/D',$reference)) throw new \InvalidArgumentException('Indica una referencia de reversión válida.');
+        return $this->request('/v1/transfers/'.$transfer.'/reversals/'.$reference,$configuration,'GET');
+    }
+
     private function request(string $path,array $configuration,string $method,array $fields=[],?string $idempotency=null): array
     {
         $url='https://api.stripe.com'.$path;

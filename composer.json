@@ -13,12 +13,13 @@
         "ext-gd": "*",
         "ext-zip": "*",
         "chillerlan/php-qrcode": "^5.0",
-        "phpmailer/phpmailer": "^7.1",
+        "phpmailer/phpmailer": "^7.4",
         "firebase/php-jwt": "^7.2",
         "ezyang/htmlpurifier": "^4.19",
         "onelogin/php-saml": "^4",
         "async-aws/s3": "^3.5",
-        "maxmind-db/reader": "^1.13"
+        "maxmind-db/reader": "^1.13",
+        "dompdf/dompdf": "^3.1.6"
     },
     "scripts": {
         "audit:source": "@php tools/audit.php"

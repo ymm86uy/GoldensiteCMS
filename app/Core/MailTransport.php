@@ -18,7 +18,7 @@ final class MailTransport
             if ($crypto==='tls' && (!$smtp->startTLS() || !$smtp->hello('goldensite.local'))) throw new \RuntimeException('El servidor no completó STARTTLS con verificación de certificado.');
         } finally { if ($smtp->connected()) $smtp->quit(true); $smtp->close(); }
     }
-    public static function send(string $to,string $subject,string $body): bool
+    public static function send(string $to,string $subject,string $body,array $attachments=[]): bool
     {
         if (!filter_var($to,FILTER_VALIDATE_EMAIL) || preg_match('/[\r\n]/',$subject) || Settings::get('smtp_host')==='') return false;
         try {
@@ -29,6 +29,12 @@ final class MailTransport
             $from=filter_var($mail->Username,FILTER_VALIDATE_EMAIL)?$mail->Username:$administrative;
             if (!filter_var($from,FILTER_VALIDATE_EMAIL)) return false;
             $mail->setFrom($from,Settings::get('site_title','GoldenSiteCMS')); $mail->addAddress($to); $mail->Subject=$subject; $mail->Body=$body; $mail->isHTML(false);
+            if (count($attachments)>3) return false;
+            foreach ($attachments as $attachment) {
+                if (!is_string($attachment['name']??null)||!preg_match('/^[A-Za-z0-9_.-]{1,100}\.pdf$/D',$attachment['name'])||($attachment['mime']??null)!=='application/pdf'
+                    ||!is_string($attachment['content']??null)||strlen($attachment['content'])>2097152||!str_starts_with($attachment['content'],'%PDF-')) return false;
+                $mail->addStringAttachment($attachment['content'],$attachment['name'],'base64','application/pdf');
+            }
             return $mail->send();
         } catch (\Throwable $e) { error_log('SMTP delivery failed; inspect provider connectivity and configuration.'); return false; }
     }

@@ -34,7 +34,7 @@ El trabajador comprueba otra vez al vendedor, el cargo original, el importe y lo
 
 Una pérdida de respuesta conserva el intento y su destinatario. Los reintentos próximos mantienen el mismo importe y clave; pasado el periodo de seguridad no se reenvía automáticamente. La administración puede consultar una transferencia existente por su identificador, sin crear otra. Las cuentas incompletas bloquean el proceso; después de corregirlas se puede preparar de nuevo una tarea que todavía no intentó enviar dinero. Una comisión del 100 % deja un neto cero y no inventa una transferencia de valor cero.
 
-Las transferencias bancarias manuales continúan por su recorrido anterior. No se presenta como automática una transferencia bancaria que el CMS no ejecuta. Un reembolso o una disputa posteriores a una transferencia ya efectuada requieren conciliación y, si corresponde, reversión en el proveedor; esta integración no garantiza recuperar automáticamente dinero ya transferido.
+Las transferencias bancarias manuales continúan por su recorrido anterior. No se presenta como automática una transferencia bancaria que el CMS no ejecuta. Un reembolso posterior a una transferencia ya efectuada prepara su recuperación en el trabajador existente. La confirmación depende de la aceptación del proveedor y del saldo disponible del vendedor; las disputas conservan revisión manual.
 
 ## Recuperación y conciliación
 
@@ -53,3 +53,23 @@ Referencias oficiales: [Checkout](https://docs.stripe.com/api/checkout/sessions/
 ## Evolución del producto
 
 El objetivo funcional incluye portal del vendedor, logística y seguimiento, reputación basada en compras verificadas y gestión completa de devoluciones y disputas. Estas capacidades se incorporarán sobre el Marketplace nativo después de comprobar la compra y la liquidación externa; no están anunciadas como disponibles por esta integración.
+
+## Recuperación automática del vendedor
+
+El aviso firmado charge.refunded conserva el mayor importe acumulado reembolsado. Si la transferencia ya está confirmada, prepara una tarea marketplace_reverse en ModuleJobs. También lo hace al conciliar una transferencia cuya respuesta se perdió y que recibió el reembolso entretanto. No se crea otro trabajador ni se envía dinero desde una petición web.
+
+La recuperación proporcional usa el neto original del vendedor. Se redondea hacia abajo en devoluciones parciales y se recupera el resto exacto con la devolución total. Una restricción única por reserva/importe acumulado evita duplicados y cada intento conserva clave, importe y transferencia. Las devoluciones se serializan para no cobrar dos veces importes solapados. Antes de enviar se consultan sesión, cargo original y transferencia. Un cambio externo no conciliado detiene la automatización. No se modifica el historial de comisiones o cuentas anteriores.
+
+Una respuesta perdida admite reintento con la misma clave durante la ventana conservadora existente de22horas. Fuera de esa ventana solo se consulta una referencia trr_ del proveedor: se valida transferencia, importe y metadatos antes de confirmar. Un rechazo, saldo insuficiente o una operación sin respuesta permanecen visibles para revisión. El panel permite reintentar la misma operación cuando es seguro o consultar la reversión existente; requiere CSRF y contraseña administrativa. La revisión del cobro no se elimina al recuperar el neto del vendedor. No se ejecuta un reembolso al comprador desde estos controles: el reembolso verificado lo origina el proveedor.
+
+## Factura PDF e historial del cliente
+
+En Facturas, IVA y entrega se configura el emisor, su documento, dirección, país fiscal, porcentaje de IVA y si los precios lo incluyen o lo añaden. Cada instalación utiliza su política configurada; no se calculan impuestos internacionales automáticamente según la IP del cliente. Cada artículo admite exención de IVA y un importe final de envío por pedido, separado y sin IVA adicional. El envío se cobra una vez por reserva, con independencia de las unidades. Esta política se aplica cuando está activada la facturación; al activarla se exigen nombre y documento del comprador y dirección cuando existe envío.
+
+La reserva congela artículo, cantidad, precio, cliente, emisor, IVA y envío. El total se calcula en el servidor y se muestra antes de continuar al proveedor. El cobro confirmado crea una sola factura y una sola tarea de correo por reserva. Una reserva sin pago confirmado no emite factura. No se fabrican datos fiscales de compras anteriores; estas conservan su historial. La factura comercial no incluye certificación fiscal electrónica ni sustituye los requisitos particulares del país del emisor.
+
+El PDF se genera con Dompdf, sin recursos remotos, PHP ni JavaScript, a partir de datos escapados y fuentes locales. Se descarga con sesión del comprador o superadministrador, no desde una carpeta pública. El historial de compras conserva la factura original aunque se edite el producto o cambien los impuestos. El estado actual del pago y los reembolsos sigue visible junto al documento original; una eventual nota de crédito fiscal certificada requiere la integración local correspondiente.
+
+El trabajador usa el transporte SMTP existente y adjunta el PDF en memoria. Las tareas confirmadas no vuelven a enviar. Una entrega incierta no se reintenta automáticamente, porque un error de conexión no demuestra que el destinatario no recibió el mensaje. El administrador puede preparar un reenvío del mismo documento tras comprobar el buzón y los registros SMTP. La aceptación SMTP no equivale a una confirmación de lectura ni de llegada al buzón. Los datos identificativos quedan en la base privada y en el correo al comprador; los respaldos deben protegerse con el mismo nivel de acceso.
+
+Pruebas locales: proveedor simulado para cargos/transferencias/reversiones; servidor SMTP de prueba en loopback para comprobar adjunto MIME real sin contactar a destinatarios externos. Referencia oficial de reversión: https://docs.stripe.com/api/transfer_reversals/create .

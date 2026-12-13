@@ -9,7 +9,7 @@
 <?php if ($error || $notice): ?><p class="nx-mkt-note" role="<?= $error?'alert':'status' ?>"><?= $e($error ?: $notice) ?></p><?php endif; ?>
 <?php if ($tab==='orders'): ?>
 <section class="nx-mkt-panel">
-    <h2>Mis reservas</h2>
+    <h2>Mis compras y reservas</h2>
     <?php if (isset($_GET['payment_return'])): ?><p class="nx-mkt-note">El regreso del proveedor no confirma el pago. El estado se actualizará al recibir su notificación verificada.</p><?php endif; ?>
     <?php if (!$buyer): ?><p><a class="nx-mkt-button" href="/login?return_to=%2Fmarketplace%3Ftab%3Dorders">Inicia sesión para consultar tus reservas</a></p><?php endif; ?>
     <?php if ($buyer && !$orders): ?><p>Todavía no tienes reservas en esta página.</p><?php endif; ?>
@@ -18,6 +18,8 @@
         <div><strong>#<?= (int)$row['id'] ?> · <?= $e($row['product_title']) ?></strong><small><?= $e($row['store_name']) ?> · <?= (int)$row['quantity'] ?> unidades · <?= $e($row['created_at']) ?></small></div>
         <div><?= $e(\App\Core\Money::display((int)$row['total_cents'])) ?><small><?= $e(['pending'=>'Pendiente','fulfilled'=>'Atendida','cancelled'=>'Cancelada'][$row['status']]??'') ?></small></div>
         <div><small>Pago: <?= $e(['unpaid'=>'Sin pago','preparing'=>'Preparando','pending'=>'Pendiente de verificación','paid'=>'Verificado','review'=>'Revisión de pago'][$row['payment_status']]??'Sin pago') ?><?= $row['payment_mode']==='test'?' · PRUEBA':'' ?></small></div>
+        <?php if ($row['invoice_number']): ?><a class="nx-mkt-button secondary" href="/marketplace?invoice=<?= (int)$row['id'] ?>">Descargar factura PDF <?= $e($row['invoice_number']) ?></a><?php endif; ?>
+        <?php if ($row['billing_snapshot']): $summary=json_decode($row['billing_snapshot'],true); ?><small>Subtotal <?= $e(\App\Core\Money::display((int)$summary['totals']['subtotal_cents'])) ?> · IVA <?= $e(\App\Core\Money::display((int)$summary['totals']['tax_cents'])) ?> · Envío <?= $e(\App\Core\Money::display((int)$summary['totals']['shipping_cents'])) ?></small><?php endif; ?>
         <?php if ($row['payment_provider']==='bank_transfer' && $row['payment_status']==='pending'): ?><p class="nx-mkt-description"><?= $e($paymentConfig['bank_instructions']) ?></p><?php endif; ?>
         <?php if ($row['status']==='pending' && $row['payment_status']==='unpaid'): ?><form method="post" action="/marketplace">
             <input type="hidden" name="csrf_token" value="<?= $e($csrfToken) ?>"><input type="hidden" name="reservation_id" value="<?= (int)$row['id'] ?>"><button class="nx-mkt-button secondary" name="action" value="cancel">Cancelar reserva</button>
@@ -44,6 +46,9 @@
         <?php if ($buyer): ?><form method="post" action="/marketplace" class="nx-mkt-inline">
             <input type="hidden" name="csrf_token" value="<?= $e($csrfToken) ?>"><input type="hidden" name="request_token" value="<?= $e($requestToken) ?>"><input type="hidden" name="product_id" value="<?= (int)$product['id'] ?>">
             <label>Cantidad<input name="quantity" type="number" min="1" max="<?= min(20,(int)$product['stock']) ?>" value="1" required></label><button class="nx-mkt-button" name="action" value="reserve">Reservar unidades</button>
+            <?php if ($invoiceConfig['enabled']): ?><label>Nombre completo para la factura<input name="billing_name" required maxlength="150" autocomplete="name"></label><label>Documento del cliente<input name="billing_document" required maxlength="80" autocomplete="off"></label><label>Dirección de entrega / facturación<input name="billing_address" maxlength="255" autocomplete="street-address" <?= (int)$product['shipping_cents']>0?'required':'' ?>></label>
+                <?php $quote=\App\Core\MarketplaceInvoices::quote(\App\Core\Money::cents((string)$product['price']),1,(bool)$product['tax_exempt'],(int)$product['shipping_cents'],$invoiceConfig); ?><p>Por una unidad: subtotal <?= $e(\App\Core\Money::display($quote['subtotal_cents'])) ?> · <?= $product['tax_exempt']?'Exento de IVA':'IVA '.$e($invoiceConfig['rate']).' %: '.$e(\App\Core\Money::display($quote['tax_cents'])) ?> · Envío <?= $e(\App\Core\Money::display($quote['shipping_cents'])) ?> · Total <?= $e(\App\Core\Money::display($quote['total_cents'])) ?>. El total de tu cantidad se mostrará en la reserva antes de pagar.</p>
+            <?php endif; ?>
         </form><?php else: ?><p><a class="nx-mkt-button" href="/login?return_to=%2Fmarketplace">Iniciar sesión para reservar</a></p><?php endif; ?>
     <?php else: ?><p>Sin disponibilidad para reservar.</p><?php endif; ?>
     </div>

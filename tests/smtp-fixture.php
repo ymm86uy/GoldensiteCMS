@@ -8,9 +8,9 @@ $address=stream_socket_get_name($socket,false);$port=(int)substr(strrchr($addres
 file_put_contents($state,json_encode(['port'=>$port,'recipients'=>[]],JSON_THROW_ON_ERROR));
 $client=stream_socket_accept($socket,40);
 if (!$client) { fclose($socket);exit(1); }
-stream_set_timeout($client,10);fwrite($client,"220 fixture.local ESMTP\r\n");$recipients=[];$data=false;$lines=0;
-while(($line=fgets($client,8192))!==false&&++$lines<1000) {
-    if ($data) { if (rtrim($line,"\r\n")==='.') { $data=false;fwrite($client,"250 queued locally\r\n"); }continue; }
+stream_set_timeout($client,10);fwrite($client,"220 fixture.local ESMTP\r\n");$recipients=[];$data=false;$lines=0;$message='';$capture=($argv[2]??'')==='capture';
+while(($line=fgets($client,8192))!==false&&++$lines<10000) {
+    if ($data) { if (rtrim($line,"\r\n")==='.') { $data=false;fwrite($client,"250 queued locally\r\n"); }elseif ($capture&&strlen($message)<2097152) $message.=$line;continue; }
     if (preg_match('/^(?:EHLO|HELO) /i',$line)) fwrite($client,"250 fixture.local\r\n");
     elseif (str_starts_with(strtoupper($line),'MAIL FROM:')) fwrite($client,"250 sender accepted\r\n");
     elseif (preg_match('/^RCPT TO:<([^>]+)>/i',$line,$match)) { $recipients[]=$match[1];fwrite($client,"250 recipient accepted\r\n"); }
@@ -19,3 +19,4 @@ while(($line=fgets($client,8192))!==false&&++$lines<1000) {
     else fwrite($client,"250 ok\r\n");
 }
 file_put_contents($state,json_encode(['port'=>$port,'recipients'=>$recipients],JSON_THROW_ON_ERROR));fclose($client);fclose($socket);
+if ($capture) file_put_contents($state.'.eml',$message);
