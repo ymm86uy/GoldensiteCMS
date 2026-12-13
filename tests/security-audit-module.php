@@ -42,8 +42,10 @@ $integrityFile=$fixture.'/routes/modules.php'; $integrityOriginal=file_get_conte
 file_put_contents($integrityFile,$integrityOriginal."\n// Controlled audit integrity fixture.\n");
 $scan=installRequest($auditRoute,['csrf_token'=>installCsrf($page)]);
 $body=html_entity_decode($scan['body'],ENT_QUOTES|ENT_HTML5,'UTF-8');
-checkInstall($scan['status']===200 && str_contains($body,'public/audit-fixture.bak') && str_contains($body,'Administrador sin segundo factor')
-    && str_contains($body,'Diferencia frente al paquete de referencia') && !str_contains($body,'AUDIT_PRIVATE_MARKER_QA'),'El informe omitió hallazgos esperados o reveló el archivo.');
+$auditChecks=['http_ok'=>$scan['status']===200,'public_backup'=>str_contains($body,'public/audit-fixture.bak'),
+    'admin_mfa'=>str_contains($body,'Administrador sin segundo factor'),'integrity'=>str_contains($body,'Diferencia frente al paquete de referencia'),
+    'redacted'=>!str_contains($body,'AUDIT_PRIVATE_MARKER_QA')];
+checkInstall(!in_array(false,$auditChecks,true),'Falló el informe de auditoría: '.json_encode($auditChecks,JSON_THROW_ON_ERROR));
 checkInstall(installRequest($auditRoute,['csrf_token'=>installCsrf($page)])['status']===429,'La frecuencia de auditoría no quedó limitada.');
 $store=new Modules\GoldensiteSecurityAudit\AuditHistory($db);
 $entries=$store->recent();
