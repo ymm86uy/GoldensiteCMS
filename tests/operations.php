@@ -51,7 +51,12 @@ foreach(['tools/maintenance.php','tools/recovery-drill.php','release-edition.txt
 checkInstall($zip->locateName('.env')===false&&$zip->locateName('storage/owner/license-private.pem')===false&&$zip->locateName('storage/keys/vault.key')===false,'El ZIP contiene configuración privada o claves.');$zip->close();
 $drillDb='goldensite_drill_ops'.bin2hex(random_bytes(4));$drillUser='gsd_'.bin2hex(random_bytes(5));$drillPassword=bin2hex(random_bytes(24));
 $db->exec('CREATE DATABASE `'.$drillDb.'` CHARACTER SET utf8mb4');
-$account=$db->quote($drillUser)."@'127.0.0.1'";$db->exec('CREATE USER '.$account.' IDENTIFIED BY '.$db->quote($drillPassword));
+// A container sees its client bridge address, not the host-side loopback address.
+// Restrict the fixture account to that exact client rather than granting wildcard access.
+$drillClientHost=(string)$db->query("SELECT SUBSTRING_INDEX(USER(),'@',-1)")->fetchColumn();
+$account=$db->quote($drillUser).'@'.$db->quote($drillClientHost);
+try {
+$db->exec('CREATE USER '.$account.' IDENTIFIED BY '.$db->quote($drillPassword));
 $scope=str_replace('_',chr(92).'_',$drillDb);$db->exec('GRANT ALL PRIVILEGES ON `'.$scope.'`.* TO '.$account);
 $sandbox=sys_get_temp_dir().'/goldensite-recovery-'.bin2hex(random_bytes(8));mkdir($sandbox,0700);
 $drillEnv=array_replace($environment,['DRILL_DB_NAME'=>$drillDb,'DRILL_DB_USER'=>$drillUser,'DRILL_DB_PASS'=>$drillPassword,'DRILL_DB_PORT'=>$config['db_port']]);
@@ -67,3 +72,7 @@ checkInstall(($health['last_recovery_drill']['checks']['admin_login']??false)===
 checkInstall((int)$db->query("SELECT COUNT(*) FROM goldensite_pages WHERE slug='recovery-proof'")->fetchColumn()===1,'El ensayo afectó a la base original.');
 checkInstall(!preg_match('/PHP (?:Warning|Fatal error)|PDOException|Deprecated:/',file_get_contents($log)),'Hay avisos PHP en el ensayo operativo.');
 echo "OK: $checks comprobaciones operativas; SMTP local, trabajadores, ZIP y restauración con segundo factor.\n";
+} finally {
+    try { $db->exec('DROP DATABASE IF EXISTS `'.$drillDb.'`'); }
+    finally { $db->exec('DROP USER IF EXISTS '.$account); }
+}
