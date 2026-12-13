@@ -37,6 +37,27 @@ $failed=json_decode(installRequest('/admin/site-health?export=json')['body'],tru
 checkInstall($failed['workers']['module']['state']==='failed'&&$failed['workers']['module']['last_success']===$prior,'Un trabajador fallido aparece como completado.');
 checkInstall(!str_contains(json_encode($failed),'PRIVATE_EXCEPTION_FIXTURE'),'El diagnóstico filtra el detalle privado del fallo.');
 $runOps($fixture.'/tools/module-worker.php');
+installFixtureLicenses(['db-cleaner','release-backup']);
+$cleaner=installRequest('/admin/db-cleaner');
+checkInstall($cleaner['status']===200,'No se abre el mantenimiento de base de datos.');
+$db->exec("INSERT INTO active_sessions (session_id,user_id,username,email,last_url,ip_address,user_agent,last_activity) SELECT 'cleaner-expired-fixture',id,'Cleanup fixture','cleanup@example.test','/','','',NOW()-INTERVAL 2 DAY FROM users LIMIT 1");
+$pageCount=(int)$db->query('SELECT COUNT(*) FROM goldensite_pages')->fetchColumn();
+checkInstall(installRequest('/admin/db-cleaner/clean',['csrf_token'=>'invalid'])['status']===403
+    && (int)$db->query("SELECT COUNT(*) FROM active_sessions WHERE session_id='cleaner-expired-fixture'")->fetchColumn()===1,'La limpieza admite una petición sin autorización CSRF.');
+checkInstall(installRequest('/admin/db-cleaner/clean',['csrf_token'=>installCsrf($cleaner)])['status']===302,'No finaliza la limpieza protegida.');
+$cleanerBackups=glob($fixture.'/storage/backups/pre-clean-*.sql');
+checkInstall(count($cleanerBackups)===1 && str_contains(file_get_contents($cleanerBackups[0]),'cleaner-expired-fixture'),'No se respalda el estado anterior a la limpieza.');
+checkInstall(str_contains(installRequest('/admin/release-backup/sql/'.basename($cleanerBackups[0],'.sql'))['body'],'cleaner-expired-fixture'),'El respaldo previo no se puede recuperar desde el panel existente.');
+checkInstall((int)$db->query("SELECT COUNT(*) FROM active_sessions WHERE session_id='cleaner-expired-fixture'")->fetchColumn()===0
+    && (int)$db->query('SELECT COUNT(*) FROM goldensite_pages')->fetchColumn()===$pageCount,'La limpieza no elimina solo los temporales previstos.');
+checkInstall(str_contains(installRequest('/admin/db-cleaner')['body'],'Respaldo previo:'),'La limpieza no comunica el resultado y el respaldo.');
+$backupFolder=$fixture.'/storage/backups';
+rename($backupFolder,$backupFolder.'.held'); file_put_contents($backupFolder,'Fixture: backup storage unavailable.');
+try {
+    $db->exec("INSERT INTO active_sessions (session_id,user_id,username,email,last_url,ip_address,user_agent,last_activity) SELECT 'cleaner-protected-fixture',id,'Cleanup fixture','cleanup@example.test','/','','',NOW()-INTERVAL 2 DAY FROM users LIMIT 1");
+    $blockedCleanup=installRequest('/admin/db-cleaner/clean',['csrf_token'=>installCsrf(installRequest('/admin/db-cleaner'))]);
+    checkInstall($blockedCleanup['status']===302 && (int)$db->query("SELECT COUNT(*) FROM active_sessions WHERE session_id='cleaner-protected-fixture'")->fetchColumn()===1,'La limpieza continúa cuando no puede crear el respaldo.');
+} finally { unlink($backupFolder); rename($backupFolder.'.held',$backupFolder); $db->exec("DELETE FROM active_sessions WHERE session_id='cleaner-protected-fixture'"); }
 $page=installRequest('/admin/pages');
 checkInstall(installRequest('/admin/pages',['csrf_token'=>installCsrf($page),'action'=>'create','title'=>'Recovery proof page','slug'=>'recovery-proof','content'=>'<p>Restored operational content 511</p>','status'=>'published'])['status']===302,'No se prepara el contenido del ensayo.');
 $db->exec("INSERT INTO goldensite_module_offers(module_id,tier,amount_cents,currency,period,discount_percent,starts_at,ends_at) VALUES('release-backup','free',0,'USD','once',0,NULL,NULL) ON DUPLICATE KEY UPDATE tier='free'");

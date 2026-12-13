@@ -50,6 +50,20 @@ checkInstall(preg_match('~src="(/uploads/home/[a-f0-9]{32}\.jpg)"~',$public['bod
 $cookie=$adminCookie;
 checkInstall(installRequest('/oficina_central/pages/home',$home+['remove_image'=>'1'])['status']===303
     && !str_contains(installRequest('/')['body'],$imagePath[1]),'No se pudo retirar la imagen.');
-$db->exec("DELETE FROM settings WHERE setting_key IN ('theme_homepage','admin_custom_slug','enable_security_headers','maintenance_enabled','maintenance_message')");
+$maintenance=installRequest('/oficina_central/maintenance');
+$maintenanceData=['csrf_token'=>installCsrf($maintenance),'maintenance_message'=>"Mantenimiento de prueba.\nVolvemos pronto.",'retry_after'=>'120'];
+checkInstall(installRequest('/oficina_central/maintenance',$maintenanceData+['maintenance_enabled'=>'1'])['status']===302,'El módulo no guarda un mensaje de varias líneas.');
+$cookie=$fixture.'/storage/maintenance-guest.cookie';
+$paused=installRequest('/');
+checkInstall($paused['status']===503 && str_contains($paused['body'],'Volvemos pronto.')
+    && stripos($paused['headers'],'Retry-After: 120')!==false
+    && stripos($paused['headers'],'Cross-Origin-Opener-Policy: same-origin')!==false,'El módulo no aplica el aviso y las cabeceras al visitante.');
+$cookie=$adminCookie;
+checkInstall(installRequest('/oficina_central/maintenance')['status']===200,'El módulo bloquea al administrador.');
+checkInstall(installRequest('/oficina_central/maintenance',$maintenanceData)['status']===302,'No se desactiva el mantenimiento desde el módulo.');
+$cookie=$fixture.'/storage/maintenance-guest.cookie';
+checkInstall(installRequest('/')['status']===200,'El sitio no vuelve a estar disponible.');
+$cookie=$adminCookie;
+$db->exec("DELETE FROM settings WHERE setting_key IN ('theme_homepage','admin_custom_slug','enable_security_headers','maintenance_enabled','maintenance_mode','maintenance_retry_after','maintenance_message')");
 installRequest('/logout',['csrf_token'=>$token]);
 echo 'Portada, mantenimiento y cabeceras: '.($checks-$initialChecks)." comprobaciones.\n";

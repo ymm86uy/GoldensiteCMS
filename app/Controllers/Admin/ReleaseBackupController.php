@@ -63,7 +63,7 @@ class ReleaseBackupController
         if ($advancedBackup && is_dir($backupDir)) {
             $files = array_diff(scandir($backupDir), ['.', '..']);
             foreach ($files as $file) {
-                if (str_ends_with($file, '.zip') || str_ends_with($file, '.sql')) {
+                if (!str_starts_with($file,'.') && !is_link($backupDir.'/'.$file) && is_file($backupDir.'/'.$file) && (str_ends_with($file, '.zip') || str_ends_with($file, '.sql'))) {
                     $filePath = $backupDir . '/' . $file;
                     $backups[] = [
                         'name' => $file,
@@ -276,7 +276,7 @@ class ReleaseBackupController
         } catch (\InvalidArgumentException $error) {
             $_SESSION['release_error']=$error->getMessage();
         } catch (\Throwable $error) {
-            error_log('Full backup failed ('.get_class($error).').');
+            error_log('Full backup failed ('.get_class($error).'): '.$error->getMessage());
             $_SESSION['release_error']='No se pudo completar el respaldo. No se conservó un ZIP parcial. Revisa espacio, permisos y el registro del servidor.';
         }
         header('Location: '.\App\Core\AdminPath::url('/admin/backups'),true,303);
@@ -291,7 +291,7 @@ class ReleaseBackupController
         Auth::requireAdmin();
         LicenseMiddleware::enforce('release-backup', 'Goldensite Release & Backup PRO', '');
         if (!\App\Core\IdentityAccess::superuser()) { http_response_code(403); return; }
-        if (!preg_match('/^(?:release_[A-Za-z0-9_.-]+\.(?:zip|sql)|before-(?:joomla-catalog|catalog|migration)-[0-9]{8}-[0-9]{6}-[a-f0-9]{10,12}\.sql|pre-update-[a-f0-9]{32}\.sql)$/D', $name)) { http_response_code(404); return; }
+        if (!preg_match('/^(?:release_[A-Za-z0-9_.-]+\.(?:zip|sql)|before-(?:joomla-catalog|catalog|migration)-[0-9]{8}-[0-9]{6}-[a-f0-9]{10,12}\.sql|pre-update-[a-f0-9]{32}\.sql|pre-clean-[0-9]{8}-[0-9]{6}-[a-f0-9]{12}\.sql)$/D', $name)) { http_response_code(404); return; }
         $root = realpath(dirname(__DIR__, 3) . '/storage/backups');
         $path = $root ? realpath($root . '/' . $name) : false;
         if (!$path || is_link($root . '/' . $name) || str_replace('\\', '/', dirname($path)) !== str_replace('\\', '/', $root)) { http_response_code(404); return; }

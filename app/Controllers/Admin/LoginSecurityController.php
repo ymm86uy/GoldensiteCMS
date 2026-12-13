@@ -81,14 +81,14 @@ class LoginSecurityController
         ];
 
         $templates = [
-            ['id' => 'glass_neon', 'name' => '1. Glassmorphism Neón', 'pro' => false, 'icon' => '🌌', 'desc' => 'Tarjeta translúcida con brillo perimetral neón.'],
-            ['id' => 'split_national', 'name' => '2. Split NatGeo (2 Col)', 'pro' => false, 'icon' => '🖼️', 'desc' => 'Diseño dividido con banner fotográfico a la izquierda.'],
-            ['id' => 'nature_mist', 'name' => '3. Nature Misty Forest', 'pro' => true, 'icon' => '🌲', 'desc' => 'Fondo de naturaleza con cabecera verde y tarjeta blanca.'],
-            ['id' => 'cyberpunk_glow', 'name' => '4. Cyberpunk Glow', 'pro' => true, 'icon' => '⚡', 'desc' => 'Estilo futurista púrpura con botones brillantes.'],
-            ['id' => 'minimal_clean', 'name' => '5. Minimal White Clean', 'pro' => true, 'icon' => '📄', 'desc' => 'Formulario sobrio corporativo de alto contraste.'],
-            ['id' => 'dark_wallet', 'name' => '6. Dark Crypto Wallet', 'pro' => true, 'icon' => '💳', 'desc' => 'Estilo inspirado en Web3 con inputs redondeados.'],
-            ['id' => 'gradient_sunset', 'name' => '7. Gradient Sunset', 'pro' => true, 'icon' => '🌅', 'desc' => 'Degradado fluido en tonos violeta y naranja.'],
-            ['id' => 'auth_centered_badge', 'name' => '8. Centered Avatar Badge', 'pro' => true, 'icon' => '👤', 'desc' => 'Insignia flotante superior con enfoque en perfil.']
+            ['id' => 'glass_neon', 'name' => 'Cristal neón', 'pro' => false, 'icon' => '🌌', 'desc' => 'Tarjeta translúcida con brillo perimetral neón.'],
+            ['id' => 'split_national', 'name' => 'Composición fotográfica', 'pro' => false, 'icon' => '🖼️', 'desc' => 'Diseño dividido con banner fotográfico a la izquierda.'],
+            ['id' => 'nature_mist', 'name' => 'Bosque en calma', 'pro' => true, 'icon' => '🌲', 'desc' => 'Fondo de naturaleza con cabecera verde y tarjeta blanca.'],
+            ['id' => 'cyberpunk_glow', 'name' => 'Resplandor nocturno', 'pro' => true, 'icon' => '⚡', 'desc' => 'Estilo futurista púrpura con botones brillantes.'],
+            ['id' => 'minimal_clean', 'name' => 'Claridad corporativa', 'pro' => true, 'icon' => '📄', 'desc' => 'Formulario sobrio corporativo de alto contraste.'],
+            ['id' => 'dark_wallet', 'name' => 'Panel oscuro', 'pro' => true, 'icon' => '💳', 'desc' => 'Estilo inspirado en Web3 con inputs redondeados.'],
+            ['id' => 'gradient_sunset', 'name' => 'Atardecer cromático', 'pro' => true, 'icon' => '🌅', 'desc' => 'Degradado fluido en tonos violeta y naranja.'],
+            ['id' => 'auth_centered_badge', 'name' => 'Insignia de perfil', 'pro' => true, 'icon' => '👤', 'desc' => 'Insignia flotante superior con enfoque en perfil.']
         ];
         foreach (LoginAppearance::MOTION as $id => [$name, $description, $accent]) {
             if (!LoginAppearance::available($id)) continue;

@@ -36,7 +36,7 @@ class AnalyticsController
 
         $totalHits = (int)$db->query("SELECT COUNT(*) FROM goldensite_analytics_hits")->fetchColumn();
         $topPages = $db->query("SELECT page_url, COUNT(*) as total FROM goldensite_analytics_hits GROUP BY page_url ORDER BY total DESC LIMIT 5")->fetchAll(\PDO::FETCH_ASSOC) ?: [];
-        $recentHits = $db->query("SELECT * FROM goldensite_analytics_hits ORDER BY id DESC LIMIT 15")->fetchAll(\PDO::FETCH_ASSOC) ?: [];
+        $recentHits = $db->query("SELECT page_url,created_at FROM goldensite_analytics_hits ORDER BY id DESC LIMIT 15")->fetchAll(\PDO::FETCH_ASSOC) ?: [];
 
         $title = "Goldensite Analytics & Live Traffic";
 
@@ -54,7 +54,7 @@ class AnalyticsController
                     <h1 style="font-size: 1.875rem; font-weight: 900; margin: 0 0 0.5rem 0; color: #38bdf8;">
                         📈 Goldensite Analytics & Live Traffic
                     </h1>
-                    <p style="color: #cbd5e1; font-size: 0.9rem; margin: 0;">Monitor de impresiones, páginas populares y tráfico del sitio web en tiempo real.</p>
+                    <p style="color: #cbd5e1; font-size: 0.9rem; margin: 0;">Impresiones y páginas populares del sitio. No se registran IP, consultas ni agentes de usuario.</p>
                 </div>
                 <form method="POST" onsubmit="return confirm('¿Seguro que deseas reiniciar las métricas?');"><input type="hidden" name="csrf_token" value="<?= htmlspecialchars(\App\Core\Csrf::generate(), ENT_QUOTES, 'UTF-8') ?>">
                     <input type="hidden" name="action_clear_analytics" value="1">
@@ -95,7 +95,7 @@ class AnalyticsController
                 </div>
 
                 <div style="background: #1e293b; border: 1px solid #334155; border-radius: 1.25rem; padding: 1.5rem;">
-                    <h3 style="font-size: 1.1rem; font-weight: bold; color: #f8fafc; margin-bottom: 1rem;">⚡ Solicitudes en Tiempo Real</h3>
+                    <h3 style="font-size: 1.1rem; font-weight: bold; color: #f8fafc; margin-bottom: 1rem;">⚡ Visitas recientes</h3>
                     <?php if (empty($recentHits)): ?>
                         <p style="font-size: 0.85rem; color: #94a3b8;">No hay registros recientes.</p>
                     <?php else: ?>
@@ -103,15 +103,13 @@ class AnalyticsController
                             <thead>
                                 <tr style="color: #94a3b8; border-bottom: 1px solid #334155;">
                                     <th style="padding: 0.5rem;">Página</th>
-                                    <th style="padding: 0.5rem;">IP</th>
                                     <th style="padding: 0.5rem;">Fecha</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 <?php foreach ($recentHits as $hit): ?>
                                     <tr style="border-bottom: 1px solid rgba(51, 65, 85, 0.4);">
-                                        <td style="padding: 0.5rem; color: #fff; text-overflow: ellipsis; max-width: 250px; overflow: hidden; whitespace: nowrap;"><?= htmlspecialchars($hit['page_url']) ?></td>
-                                        <td style="padding: 0.5rem; color: #38bdf8; font-family: monospace;"><?= htmlspecialchars($hit['ip_address']) ?></td>
+                                        <td style="padding: 0.5rem; color: #fff; text-overflow: ellipsis; max-width: 250px; overflow: hidden; white-space: nowrap;"><?= htmlspecialchars($hit['page_url']) ?></td>
                                         <td style="padding: 0.5rem; color: #94a3b8;"><?= htmlspecialchars($hit['created_at']) ?></td>
                                     </tr>
                                 <?php endforeach; ?>

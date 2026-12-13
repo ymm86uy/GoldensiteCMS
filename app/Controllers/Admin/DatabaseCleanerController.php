@@ -49,7 +49,7 @@ class DatabaseCleanerController
                     🧹 Goldensite Database Cleaner
                     <span style="background: #a855f7; color: #fff; font-size: 0.75rem; padding: 0.2rem 0.6rem; border-radius: 4px; font-weight: bold;">PRO MODULE</span>
                 </h1>
-                <p style="color: #94a3b8; font-size: 0.95rem; margin-top: 0.25rem;">Depuración guiada en 4 pasos para mantener la base de datos liviana y optimizada.</p>
+                <p style="color: #94a3b8; font-size: 0.95rem; margin-top: 0.25rem;">Diagnóstico de tablas y mantenimiento con respaldo SQL privado obligatorio antes de limpiar.</p>
             </div>
 
             <?php if ($msg): ?>
@@ -58,29 +58,7 @@ class DatabaseCleanerController
                 </div>
             <?php endif; ?>
 
-            <!-- Flujo de 4 Pasos -->
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 2rem;">
-                <div style="background: #1e293b; padding: 1.25rem; border-radius: 10px; border-left: 4px solid #38bdf8;">
-                    <span style="color: #38bdf8; font-size: 0.75rem; font-weight: bold; text-transform: uppercase;">Paso 1</span>
-                    <h4 style="color: #fff; margin-top: 0.25rem;">Review</h4>
-                    <p style="color: #94a3b8; font-size: 0.8rem; margin-top: 0.25rem;">Análisis de tablas y registros no esenciales.</p>
-                </div>
-                <div style="background: #1e293b; padding: 1.25rem; border-radius: 10px; border-left: 4px solid #f59e0b;">
-                    <span style="color: #f59e0b; font-size: 0.75rem; font-weight: bold; text-transform: uppercase;">Paso 2</span>
-                    <h4 style="color: #fff; margin-top: 0.25rem;">Select</h4>
-                    <p style="color: #94a3b8; font-size: 0.8rem; margin-top: 0.25rem;">Selección de elementos a depurar.</p>
-                </div>
-                <div style="background: #1e293b; padding: 1.25rem; border-radius: 10px; border-left: 4px solid #a855f7;">
-                    <span style="color: #a855f7; font-size: 0.75rem; font-weight: bold; text-transform: uppercase;">Paso 3</span>
-                    <h4 style="color: #fff; margin-top: 0.25rem;">Backup</h4>
-                    <p style="color: #94a3b8; font-size: 0.8rem; margin-top: 0.25rem;">Copia de seguridad de salvaguarda pre-limpieza.</p>
-                </div>
-                <div style="background: #1e293b; padding: 1.25rem; border-radius: 10px; border-left: 4px solid #22c55e;">
-                    <span style="color: #22c55e; font-size: 0.75rem; font-weight: bold; text-transform: uppercase;">Paso 4</span>
-                    <h4 style="color: #fff; margin-top: 0.25rem;">Clean</h4>
-                    <p style="color: #94a3b8; font-size: 0.8rem; margin-top: 0.25rem;">Ejecución de OPTIMIZE TABLE y purge.</p>
-                </div>
-            </div>
+            <p style="color: #cbd5e1;">La limpieza conserva páginas, compras y cuentas. Solo elimina sesiones inactivas de más de un día y optimiza las tablas. Si el respaldo falla, no comienza la limpieza. Los respaldos quedan disponibles en Actualizaciones y respaldos.</p>
 
             <div style="background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 1.5rem;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 1rem;">
@@ -142,55 +120,12 @@ class DatabaseCleanerController
         if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') \App\Core\RequestGuard::csrf();
 
         try {
-            $db = Database::getInstance()->getConnection();
-            
-            $stmt = $db->query("SHOW TABLES");
-            $tables = $stmt ? $stmt->fetchAll(\PDO::FETCH_COLUMN) : [];
-            if ($stmt) $stmt->closeCursor();
-
-            $sqlDump = "-- GoldenSiteCMS - Backup de Salvaguarda de Base de Datos\n";
-            $sqlDump .= "-- Fecha: " . date('Y-m-d H:i:s') . "\n\n";
-            $sqlDump .= "SET FOREIGN_KEY_CHECKS=0;\n\n";
-
-            foreach ($tables as $table) {
-                // Estructura
-                $createStmt = $db->query("SHOW CREATE TABLE `$table`");
-                $createRow = $createStmt ? $createStmt->fetch(\PDO::FETCH_ASSOC) : null;
-                if ($createStmt) $createStmt->closeCursor();
-
-                if (isset($createRow['Create Table'])) {
-                    $sqlDump .= "DROP TABLE IF EXISTS `$table`;\n";
-                    $sqlDump .= $createRow['Create Table'] . ";\n\n";
-                }
-
-                // Datos
-                $dataStmt = $db->query("SELECT * FROM `$table`");
-                if ($dataStmt) {
-                    while ($row = $dataStmt->fetch(\PDO::FETCH_ASSOC)) {
-                        $keys = array_map(function($k) { return "`$k`"; }, array_keys($row));
-                        $vals = array_map(function($v) use ($db) {
-                            return $v === null ? 'NULL' : $db->quote($v);
-                        }, array_values($row));
-
-                        $sqlDump .= "INSERT INTO `$table` (" . implode(', ', $keys) . ") VALUES (" . implode(', ', $vals) . ");\n";
-                    }
-                    $dataStmt->closeCursor();
-                }
-                $sqlDump .= "\n";
-            }
-
-            $sqlDump .= "SET FOREIGN_KEY_CHECKS=1;\n";
-
-            $filename = 'goldensite_db_backup_' . date('Y_m_d_H_i_s') . '.sql';
-
-            header('Content-Type: application/octet-stream');
-            header('Content-Disposition: attachment; filename="' . $filename . '"');
-            header('Content-Length: ' . strlen($sqlDump));
-            echo $sqlDump;
-            exit;
+            \App\Core\DatabaseBackup::download();
+            return;
         } catch (\Throwable $e) {
+            error_log('Database Cleaner: '.$e->getMessage());
             if (session_status() === PHP_SESSION_NONE) session_start();
-            $_SESSION['db_cleaner_msg'] = 'Error al generar la salva: ' . $e->getMessage();
+            $_SESSION['db_cleaner_msg'] = 'No se pudo generar el respaldo. Revisa el registro privado del servidor.';
             header('Location: /admin/db-cleaner');
             exit;
         }
@@ -212,7 +147,10 @@ class DatabaseCleanerController
             try {
                 $db = Database::getInstance()->getConnection();
                 
-                // 1. Limpieza de sesiones caducadas
+                $backup=\App\Core\DatabaseBackup::directory().'/pre-clean-'.gmdate('Ymd-His').'-'.bin2hex(random_bytes(6)).'.sql';
+                \App\Core\DatabaseBackup::write($backup,$db);
+
+                // El respaldo debe terminar antes de eliminar sesiones.
                 $db->exec("DELETE FROM active_sessions WHERE last_activity < NOW() - INTERVAL 1 DAY");
 
                 // 2. Traer nombres de todas las tablas y cerrar cursor
@@ -222,14 +160,22 @@ class DatabaseCleanerController
 
                 // 3. Ejecutar OPTIMIZE TABLE unificado
                 if (!empty($tables)) {
-                    $escapedTables = array_map(function($t) { return "`$t`"; }, $tables);
+                    $escapedTables = array_map(function($t) { return "`".str_replace("`","``",$t)."`"; }, $tables);
                     $sql = "OPTIMIZE TABLE " . implode(', ', $escapedTables);
-                    $db->exec($sql);
+                    $optimization = $db->query($sql);
+                    $results = $optimization->fetchAll(\PDO::FETCH_ASSOC);
+                    $optimization->closeCursor();
+                    foreach ($results as $result) {
+                        if (strtolower((string)($result['Msg_type']??''))==='error') {
+                            throw new \RuntimeException('El servidor no pudo optimizar una de las tablas.');
+                        }
+                    }
                 }
 
-                $_SESSION['db_cleaner_msg'] = '🎉 Limpieza finalizada: tablas optimizadas y registros temporales eliminados con éxito.';
+                $_SESSION['db_cleaner_msg'] = 'Limpieza finalizada: sesiones inactivas de más de un día depuradas y tablas optimizadas. Respaldo previo: '.basename($backup);
             } catch (\Throwable $e) {
-                $_SESSION['db_cleaner_msg'] = 'Error al ejecutar limpieza: ' . $e->getMessage();
+                error_log('Database Cleaner: '.$e->getMessage());
+                $_SESSION['db_cleaner_msg'] = 'No se completó la limpieza. Revisa el registro privado y el respaldo previo, si se generó.';
             }
         }
 

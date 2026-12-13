@@ -12,6 +12,8 @@ final class BackupSnapshot
     {
         if (!preg_match('/^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$/D',$tag)) throw new \InvalidArgumentException('Usa una etiqueta de hasta 80 letras, números, puntos, guiones o guiones bajos.');
         if (!class_exists(\ZipArchive::class)) throw new \RuntimeException('El alojamiento necesita la extensión ZIP para crear un respaldo completo.');
+        // Keep a bounded budget for compression when the host permits extending it.
+        if (function_exists('set_time_limit')) @set_time_limit(120);
         $root=dirname(__DIR__,2);$directory=DatabaseBackup::directory();
         $lockPath=$root.'/storage/snapshot.lock';
         if (is_link($lockPath)) throw new \RuntimeException('El bloqueo del respaldo no puede ser un enlace.');
@@ -20,6 +22,16 @@ final class BackupSnapshot
         if (!flock($lock,LOCK_EX|LOCK_NB)) { fclose($lock);throw new \RuntimeException('Otro respaldo completo está en ejecución.'); }
         $id=gmdate('Ymd_His').'_'.bin2hex(random_bytes(6));
         $path=$directory.'/release_'.$tag.'_'.$id.'.zip';$partial=$path.'.partial';$sql=$directory.'/.snapshot-'.$id.'.sql';$zip=null;
+        $cleanup=static function() use (&$zip,$partial,$sql): void {
+            if ($zip instanceof \ZipArchive) {
+                try { $zip->unchangeAll(); $zip->close(); } catch (\Throwable) {}
+                $zip=null;
+            }
+            if (is_file($partial)) @unlink($partial);
+            if (is_file($sql)) @unlink($sql);
+        };
+        // A PHP execution limit can skip finally; incomplete private files still need removal.
+        register_shutdown_function($cleanup);
         try {
             if (LegacyFormat::updateInProgress($root)) throw new \RuntimeException('Espera a que termine la actualización antes de crear el respaldo.');
             $version=ReleaseUpdate::version();$edition=ProductEdition::current();
@@ -60,9 +72,7 @@ final class BackupSnapshot
             chmod($path,0600);
             return $path;
         } finally {
-            if ($zip instanceof \ZipArchive) { try { $zip->close(); } catch (\Throwable) {} }
-            if (is_file($partial)) unlink($partial);
-            if (is_file($sql)) unlink($sql);
+            $cleanup();
             flock($lock,LOCK_UN);fclose($lock);
         }
     }

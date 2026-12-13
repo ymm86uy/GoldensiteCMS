@@ -40,12 +40,13 @@ final class DatabaseBackup
                 $db->setAttribute(\PDO::MYSQL_ATTR_USE_BUFFERED_QUERY,$buffered);
             }
             $write("SET FOREIGN_KEY_CHECKS=1;\n"); fflush($file); $db->commit();
-        } catch (\Throwable $e) { if (isset($rows)) $rows->closeCursor(); $db->setAttribute(\PDO::MYSQL_ATTR_USE_BUFFERED_QUERY,$buffered); if ($db->inTransaction()) $db->rollBack(); fclose($file); @unlink($path); throw $e; }
+        } catch (\Throwable $e) { error_log('SQL backup failed at table '.($table??'(initialization)').': '.$e->getMessage()); if (isset($rows)) $rows->closeCursor(); $db->setAttribute(\PDO::MYSQL_ATTR_USE_BUFFERED_QUERY,$buffered); if ($db->inTransaction()) $db->rollBack(); fclose($file); @unlink($path); throw $e; }
         fclose($file);
     }
     public static function directory(): string
     {
         $path=dirname(__DIR__,2).'/storage/backups';
+        if (is_link($path) || (file_exists($path) && !is_dir($path))) throw new \RuntimeException('El almacén de respaldos no es una carpeta privada válida.');
         if (!is_dir($path) && !mkdir($path,0700,true)) throw new \RuntimeException('No se pudo preparar el almacén privado.');
         if (is_link($path)) throw new \RuntimeException('El almacén de respaldos no puede ser un enlace.');
         return $path;
