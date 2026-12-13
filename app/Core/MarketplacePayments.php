@@ -11,6 +11,7 @@ final class MarketplacePayments
         $config=['provider'=>Settings::get('marketplace_payment_provider','disabled'),
             'mode'=>Settings::get('marketplace_payment_mode','test'),
             'three_d_secure'=>Settings::get('marketplace_stripe_3ds','automatic'),
+            'automatic_settlement'=>Settings::get('marketplace_auto_settlement','0')==='1',
             'bank_instructions'=>Settings::get('marketplace_bank_instructions'),
             'secret_saved'=>Settings::get('marketplace_stripe_secret')!=='',
             'webhook_saved'=>Settings::get('marketplace_stripe_webhook')!==''];
@@ -26,6 +27,8 @@ final class MarketplacePayments
         $provider=ConsoleView::field($fields,'payment_provider',24);
         $mode=ConsoleView::field($fields,'payment_mode',8);
         $threeDS=$fields['stripe_3ds']??'automatic';
+        $automatic=($fields['automatic_settlement']??'0');
+        if (!in_array($automatic,['0','1'],true)) throw new \InvalidArgumentException('Revisa la opción de liquidación automática.');
         if (!is_string($threeDS) || !in_array($threeDS,['automatic','any','challenge'],true)) throw new \InvalidArgumentException('Selecciona una política válida de 3D Secure.');
         if (!in_array($provider,['disabled','stripe','bank_transfer'],true) || !in_array($mode,['test','live'],true)) throw new \InvalidArgumentException('Selecciona un método y un entorno válidos.');
         $secret=ConsoleView::field($fields,'stripe_secret',255);
@@ -38,22 +41,24 @@ final class MarketplacePayments
         $pdo=Database::getInstance()->getConnection();$pdo->beginTransaction();
         try {
             self::lockConfiguration();$old=self::configuration(true);
-            $busy=Database::getInstance()->fetch("SELECT payment_provider,payment_mode FROM goldensite_marketplace_reservations WHERE payment_status IN ('preparing','pending','review') OR (payment_status='paid' AND settlement_status<>'paid') LIMIT 1");
-            if ($busy && (($provider!=='disabled' && $busy['payment_provider']!==$provider) || $busy['payment_mode']!==$mode || $secret!=='' || $webhook!=='' || $old['bank_instructions']!==$bank || $old['three_d_secure']!==$threeDS)) {
+            $busy=Database::getInstance()->fetch("SELECT payment_provider,payment_mode FROM goldensite_marketplace_reservations WHERE payment_status IN ('preparing','pending','review') OR (payment_status='paid' AND settlement_status NOT IN ('paid','not_due')) LIMIT 1");
+            if ($busy && (($provider!=='disabled' && $busy['payment_provider']!==$provider) || $busy['payment_mode']!==$mode || $secret!=='' || $webhook!=='' || $old['bank_instructions']!==$bank || $old['three_d_secure']!==$threeDS || $old['automatic_settlement']!==($automatic==='1'))) {
                 throw new \InvalidArgumentException('Hay pagos o liquidaciones abiertos. Concílialos antes de cambiar la cuenta o el método.');
             }
             $effective=$secret!==''?$secret:$old['secret'];
             if ($provider==='stripe' && (!preg_match('/^(?:sk|rk)_'.$mode.'_[A-Za-z0-9]{16,220}$/D',$effective) || ($webhook==='' && $old['webhook']===''))) throw new \InvalidArgumentException('Configura la clave privada y la firma del webhook de Stripe.');
             if ($provider==='bank_transfer' && $bank==='') throw new \InvalidArgumentException('Indica las instrucciones bancarias que verá el comprador.');
             if ($provider==='stripe' && $mode==='live' && ($fields['live_acknowledged']??'')!=='1') throw new \InvalidArgumentException('Confirma que tu cuenta está habilitada para este modelo comercial antes de activar cobros reales.');
-            $values=['marketplace_payment_provider'=>$provider,'marketplace_payment_mode'=>$mode,'marketplace_bank_instructions'=>$bank,'marketplace_stripe_3ds'=>$threeDS];
+            if ($automatic==='1' && !in_array($provider,['stripe','disabled'],true)) throw new \InvalidArgumentException('La liquidación automática requiere Stripe Connect.');
+            if ($automatic==='1' && $provider==='stripe' && $mode==='live' && (int)Settings::get('module_worker_seen','0')<time()-900) throw new \InvalidArgumentException('Comprueba primero la ejecución periódica del trabajador de módulos antes de activar liquidaciones reales.');
+            $values=['marketplace_payment_provider'=>$provider,'marketplace_payment_mode'=>$mode,'marketplace_bank_instructions'=>$bank,'marketplace_stripe_3ds'=>$threeDS,'marketplace_auto_settlement'=>$automatic];
             if ($secret!=='') $values['marketplace_stripe_secret']=SecretStore::seal($secret);
             if ($webhook!=='') $values['marketplace_stripe_webhook']=SecretStore::seal($webhook);
             Settings::writeMany($values);$pdo->commit();
         } catch (\Throwable $error) { $pdo->rollBack();Settings::reset();throw $error; }
     }
 
-    private static function lockConfiguration(): void
+    public static function lockConfiguration(): void
     {
         Database::getInstance()->fetch("SELECT setting_value FROM settings WHERE setting_key='marketplace_payment_provider' FOR UPDATE");
         Settings::reset();
@@ -142,11 +147,7 @@ final class MarketplacePayments
                 $id=filter_var($object['client_reference_id']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
                 $row=$id?$db->fetch('SELECT * FROM goldensite_marketplace_reservations WHERE id=? FOR UPDATE',[$id]):null;
                 if (!$row || !$row['payment_token']) { $pdo->commit();return; }
-                if (($object['metadata']['payment_token']??null)!==$row['payment_token']
-                    || ($object['metadata']['reservation_id']??null)!==(string)$row['id']
-                    || ($object['amount_total']??null)!==(int)$row['total_cents'] || ($object['currency']??null)!=='usd'
-                    || !is_string($object['id']??null) || !preg_match('/^cs_[A-Za-z0-9_]{8,190}$/D',$object['id'])
-                    || ($row['payment_reference']!==null && $row['payment_reference']!==$object['id'])) throw new \InvalidArgumentException('El evento no coincide con la reserva.');
+                self::assertSession($object,$row,$event['livemode']);
             } else {
                 $intent=$object['payment_intent']??null;
                 if (!is_string($intent)) { $pdo->commit();return; }
@@ -168,10 +169,29 @@ final class MarketplacePayments
         } catch (\Throwable $error) { $pdo->rollBack();throw $error; }
     }
 
+    public static function assertSession(array $object,array $row,bool $live): void
+    {
+        if (($object['client_reference_id']??null)!==(string)$row['id']
+            || ($object['metadata']['payment_token']??null)!==$row['payment_token']
+            || ($object['metadata']['reservation_id']??null)!==(string)$row['id']
+            || ($object['amount_total']??null)!==(int)$row['total_cents'] || ($object['currency']??null)!=='usd'
+            || !is_string($object['id']??null) || !preg_match('/^cs_[A-Za-z0-9_]{8,190}$/D',$object['id'])
+            || ($row['payment_reference']!==null && $row['payment_reference']!==$object['id'])
+            || $row['payment_provider']!=='stripe' || $live!==($row['payment_mode']==='live')) throw new \InvalidArgumentException('La sesión no coincide con la reserva y su entorno.');
+    }
+
     public static function confirmDelivery(int $id,int $buyer): void
     {
-        $db=Database::getInstance();
-        $db->execute("UPDATE goldensite_marketplace_reservations SET delivery_confirmed_at=COALESCE(delivery_confirmed_at,CURRENT_TIMESTAMP),settlement_status='ready' WHERE id=? AND buyer_id=? AND status='fulfilled' AND payment_status='paid' AND settlement_status='held'",[$id,$buyer]);
+        $db=Database::getInstance();$pdo=$db->getConnection();$pdo->beginTransaction();
+        try {
+            self::lockConfiguration();$config=self::configuration();
+            $row=$db->fetch('SELECT * FROM goldensite_marketplace_reservations WHERE id=? AND buyer_id=? FOR UPDATE',[$id,$buyer]);
+            if ($row && $row['status']==='fulfilled' && $row['payment_status']==='paid' && $row['settlement_status']==='held') {
+                $db->execute("UPDATE goldensite_marketplace_reservations SET delivery_confirmed_at=CURRENT_TIMESTAMP,settlement_status='ready' WHERE id=?",[$id]);
+                if ($config['automatic_settlement'] && $row['payment_provider']==='stripe') MarketplaceSettlements::enqueue($row,$config);
+            }
+            $pdo->commit();
+        } catch (\Throwable $error) { $pdo->rollBack();throw $error; }
     }
 
     public static function recordManual(int $id,string $action,string $reference): void
@@ -183,7 +203,7 @@ final class MarketplacePayments
             if (!$row) throw new \InvalidArgumentException('Reserva inexistente.');
             if ($action==='confirm_bank' && $row['payment_provider']==='bank_transfer' && $row['payment_status']==='pending' && $row['status']==='pending') {
                 $db->execute("UPDATE goldensite_marketplace_reservations SET payment_status='paid',payment_reference=?,payment_verified_at=CURRENT_TIMESTAMP WHERE id=?",[$reference,$id]);
-            } elseif ($action==='record_settlement' && $row['payment_status']==='paid' && $row['settlement_status']==='ready' && $row['delivery_confirmed_at']!==null) {
+            } elseif ($action==='record_settlement' && $row['payment_status']==='paid' && $row['settlement_status']==='ready' && $row['delivery_confirmed_at']!==null && $row['settlement_key']===null) {
                 $db->execute("UPDATE goldensite_marketplace_reservations SET settlement_status='paid',settlement_reference=? WHERE id=?",[$reference,$id]);
             } else throw new \InvalidArgumentException('La operación ya se registró o el pago no está listo.');
             $pdo->commit();

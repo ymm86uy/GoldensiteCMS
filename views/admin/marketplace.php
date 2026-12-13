@@ -71,7 +71,20 @@
         <td><?= $e(['pending'=>'Pendiente','fulfilled'=>'Atendida','cancelled'=>'Cancelada'][$row['status']]??'') ?>
         <small>Pago: <?= $e(['unpaid'=>'Sin pago','preparing'=>'Preparando','pending'=>'Pendiente de confirmación','paid'=>'Verificado','review'=>'Requiere revisión'][$row['payment_status']]??'Sin pago') ?><?= $row['payment_mode']==='test'?' · PRUEBA':'' ?></small>
         <?php if ($row['commission_bps']!==null): ?><small>Comisión <?= $e(\App\Core\Money::display((int)$row['platform_commission_cents'])) ?> · vendedor <?= $e(\App\Core\Money::display((int)$row['vendor_earnings_cents'])) ?></small><?php endif; ?>
-        <?php if ($row['payment_status']==='paid'): ?><small>Liquidación: <?= $e(['held'=>'Esperando entrega confirmada','ready'=>'Lista para pagar al vendedor','paid'=>'Registrada'][$row['settlement_status']]??'Revisar') ?></small><?php endif; ?>
+        <?php if ($row['payment_status']==='paid'): ?><small>Liquidación: <?= $e(['held'=>'Esperando entrega confirmada','ready'=>'Lista para pagar al vendedor','paid'=>'Confirmada','queued'=>'En cola de transferencia','processing'=>'Procesando transferencia','uncertain'=>'Pendiente de conciliación','blocked'=>'Bloqueada para revisión','not_due'=>'Sin importe neto a transferir'][$row['settlement_status']]??'Revisar') ?></small><?php endif; ?>
+        <?php if ($row['settlement_reference']): ?><small>Referencia: <?= $e($row['settlement_reference']) ?></small><?php endif; ?>
+        <?php if ($row['payment_status']==='paid' && $row['settlement_attempted_at']===null && ($row['settlement_status']==='blocked' || in_array($row['settlement_job_state']??'', ['uncertain','failed'],true))): ?><form method="post" action="<?= $e($base) ?>" class="nx-mkt-form">
+            <input type="hidden" name="csrf_token" value="<?= $e($csrfToken) ?>"><input type="hidden" name="reservation_id" value="<?= (int)$row['id'] ?>">
+            <label>Tu contraseña administrativa<input type="password" name="current_password" autocomplete="current-password" required></label>
+            <button class="nx-btn small" name="action" value="resume_settlement">Preparar liquidación tras corregir la cuenta</button>
+        </form><?php endif; ?>
+        <?php if ($row['settlement_key'] && in_array($row['settlement_status'],['uncertain','processing','blocked'],true)): ?><details><summary>Consultar transferencia en Stripe</summary>
+        <form method="post" action="<?= $e($base) ?>" class="nx-mkt-form">
+            <input type="hidden" name="csrf_token" value="<?= $e($csrfToken) ?>"><input type="hidden" name="reservation_id" value="<?= (int)$row['id'] ?>">
+            <label>Identificador de transferencia<input name="transfer_reference" maxlength="191" required value="<?= $e($row['settlement_reference']??'') ?>"></label>
+            <label>Tu contraseña administrativa<input type="password" name="current_password" autocomplete="current-password" required></label>
+            <button class="nx-btn small" name="action" value="reconcile_transfer">Consultar transferencia existente</button>
+        </form><p>Esta consulta verifica una transferencia ya creada; no vuelve a enviar dinero.</p></details><?php endif; ?>
         <?php if ($row['payment_provider']==='stripe' && $row['payment_token']): ?><details><summary>Consultar intento en Stripe</summary>
         <form method="post" action="<?= $e($base) ?>" class="nx-mkt-form">
             <input type="hidden" name="csrf_token" value="<?= $e($csrfToken) ?>"><input type="hidden" name="reservation_id" value="<?= (int)$row['id'] ?>">
@@ -113,6 +126,7 @@
             <label>Método<select name="payment_provider"><?php foreach (['disabled'=>'Solo reservas, sin pagos','stripe'=>'Stripe Checkout','bank_transfer'=>'Transferencia bancaria · confirmación manual'] as $key=>$label): ?><option value="<?= $key ?>" <?= $paymentConfig['provider']===$key?'selected':'' ?>><?= $e($label) ?></option><?php endforeach; ?></select></label>
             <label>Entorno<select name="payment_mode"><option value="test" <?= $paymentConfig['mode']==='test'?'selected':'' ?>>Pruebas</option><option value="live" <?= $paymentConfig['mode']==='live'?'selected':'' ?>>Real</option></select></label>
             <label>Autenticación bancaria 3D Secure<select name="stripe_3ds"><?php foreach (['automatic'=>'Automática según banco y proveedor','any'=>'Solicitar autenticación cuando esté disponible','challenge'=>'Preferir desafío bancario interactivo'] as $key=>$label): ?><option value="<?= $key ?>" <?= $paymentConfig['three_d_secure']===$key?'selected':'' ?>><?= $e($label) ?></option><?php endforeach; ?></select></label>
+            <label><input type="checkbox" name="automatic_settlement" value="1" <?= $paymentConfig['automatic_settlement']?'checked':'' ?>> Liquidar automáticamente al confirmar el comprador la entrega, mediante Stripe Connect</label>
             <p>El banco decide si presenta un desafío. La autenticación se completa en el proveedor; no introduzcas aquí códigos bancarios. Este ajuste no desactiva la autenticación exigida por el banco.</p>
             <p>Moneda del catálogo actual: USD. Stripe muestra los medios de pago habilitados y compatibles con tu cuenta. No se convierten precios automáticamente.</p>
             <label>Clave privada de Stripe<input type="password" name="stripe_secret" maxlength="255" autocomplete="new-password" placeholder="<?= $paymentConfig['secret_saved']?'Guardada cifrada; deja vacío para conservar':'Configura una clave del entorno seleccionado' ?>"></label>
@@ -124,7 +138,20 @@
             <label>Tu contraseña administrativa<input type="password" name="current_password" autocomplete="current-password" required></label>
             <button class="nx-btn" name="action" value="save_payment_settings">Guardar método de pago</button>
         </form>
-        <p class="nx-mkt-note">Stripe cobra en la cuenta del administrador configurada. La liquidación al vendedor se registra después de comprobar su transferencia bancaria; este panel no envía pagos automáticos a vendedores. Los reembolsos de Stripe se gestionan en el proveedor y sus avisos detienen la liquidación para revisión.</p>
+        <p class="nx-mkt-note">Stripe cobra en la cuenta del administrador. La opción automática transfiere el neto a la cuenta conectada del vendedor; el proveedor gestiona su ingreso posterior en el banco. Si está desactivada o el cobro fue por transferencia bancaria, la liquidación se registra manualmente. Los reembolsos y disputas detienen nuevas liquidaciones para revisión.</p>
+    </section>
+    <section class="nx-mkt-panel" id="mkt-cuentas"><h2>Cuentas de liquidación</h2>
+        <form method="post" action="<?= $e($base) ?>" class="nx-mkt-form">
+            <input type="hidden" name="csrf_token" value="<?= $e($csrfToken) ?>">
+            <label>Vendedor<select name="vendor_id" required><?php foreach ($vendors as $vendor): ?><option value="<?= (int)$vendor['id'] ?>"><?= $e($vendor['store_name']) ?></option><?php endforeach; ?></select></label>
+            <label>Identificador de cuenta conectada de Stripe<input name="stripe_account" maxlength="110" required placeholder="Identificador de cuenta conectada"></label>
+            <label>Tu contraseña administrativa<input type="password" name="current_password" autocomplete="current-password" required></label>
+            <button class="nx-btn" name="action" value="save_payout_account" <?= !$vendors?'disabled':'' ?>>Verificar y vincular cuenta</button>
+        </form>
+        <p>Completa el alta y la verificación del vendedor con Stripe Connect. Aquí solo se guarda su identificador; no se solicitan claves ni datos bancarios del vendedor.</p>
+        <?php foreach ($payoutAccounts as $account): ?><p>Vendedor #<?= (int)$account['vendor_id'] ?> · <?= $account['payout_method']==='stripe_test'?'Pruebas':'Real' ?> · <?= $e($account['account_details']) ?></p><?php endforeach; ?>
+        <p>Cola de liquidaciones: <?= (int)$settlementJobs['queued'] ?> pendientes · <?= (int)$settlementJobs['retry'] ?> reintentos · <?= (int)$settlementJobs['failed'] ?> fallidas · <?= (int)$settlementJobs['uncertain'] ?> inciertas.</p>
+        <p>Las transferencias utilizan el trabajador de tareas de módulos ya existente. Última ejecución registrada: <?= (int)\App\Core\Settings::get('module_worker_seen','0')>0?$e(date('Y-m-d H:i',(int)\App\Core\Settings::get('module_worker_seen'))):'pendiente de comprobar' ?>. Configura su ejecución periódica antes de activar pagos reales.</p>
     </section>
     <section class="nx-mkt-panel" id="mkt-comision"><h2>Comisión del Marketplace</h2>
         <p>Define el porcentaje del administrador para la futura liquidación al vendedor.</p>

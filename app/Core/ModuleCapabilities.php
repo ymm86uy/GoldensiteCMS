@@ -27,7 +27,7 @@ final class ModuleCapabilities
         'identity-access'=>'Roles, permisos, sesiones, políticas de red y OIDC. El proveedor empresarial requiere configuración y validación propias.',
         'form-builder'=>'Constructor visual, validación, respuestas privadas, exportación y evento de automatización sin incluir las respuestas personales.',
         'login-security'=>'Estilos y marca del acceso. TOTP, contraseña, CSRF y protección básica pertenecen al núcleo.',
-        'marketplace'=>'Vendedores, inventario y reservas con Stripe Checkout opcional o transferencia bancaria verificada manualmente. La liquidación al vendedor se registra tras confirmar la entrega.',
+        'marketplace'=>'Vendedores, inventario y reservas con Stripe Checkout o transferencia bancaria manual. Liquidación automática opcional por Stripe Connect tras confirmar la entrega; requiere cuenta habilitada y trabajador de módulos.',
         'server-downloads'=>'Biblioteca privada con colecciones, versiones, permisos por cuenta, enlaces revocables con caducidad y límite de accesos, integridad SHA-256 y registro de entregas autorizadas. Almacenar un ZIP no instala su código.',
         'gallery'=>'Colecciones editables y carruseles reutilizables con proporciones, transiciones y reproducción con pausa. Se respetan el tema y el movimiento reducido.',
         'universal-importer'=>'Importación transaccional de artículos compatibles; no reproduce automáticamente temas, medios o extensiones de otros CMS.',

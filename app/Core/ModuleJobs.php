@@ -18,7 +18,7 @@ final class ModuleJobs
     }
     public static function enqueue(string $module,string $kind,string $key,array $payload,int $runAt=0,string $group=''): string
     {
-        if (!in_array($kind,['automation','newsletter','newsletter_confirm','dating_confirm','password_reset','forum_notify','forum_mail'],true)) throw new \InvalidArgumentException('Tipo de tarea inválido.');
+        if (!in_array($kind,['automation','newsletter','newsletter_confirm','dating_confirm','password_reset','forum_notify','forum_mail','marketplace_settle'],true)) throw new \InvalidArgumentException('Tipo de tarea inválido.');
         $json=json_encode($payload,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
         if (strlen($json)>65536) throw new \InvalidArgumentException('La tarea supera el tamaño permitido.');
         $id=bin2hex(random_bytes(16)); $dedupe=hash('sha256',$kind.':'.$key); $db=Database::getInstance();
@@ -30,7 +30,7 @@ final class ModuleJobs
         if ($transport!==null&&PHP_SAPI!=='cli') throw new \LogicException('El transporte de pruebas solo se admite en CLI.');
         $db=Database::getInstance(); $row=$db->fetch('SELECT * FROM goldensite_module_jobs WHERE id=?',[$id]);
         if (!$row) throw new \InvalidArgumentException('Tarea inexistente.');
-        if (($row['kind']!=='password_reset'&&!FrontendEngine::isModuleActive($row['module_id']))||($transport===null&&in_array($row['kind'],['newsletter','newsletter_confirm','dating_confirm','forum_mail'],true)&&Settings::get('smtp_host')==='')) {
+        if ((!in_array($row['kind'],['password_reset','marketplace_settle'],true)&&!FrontendEngine::isModuleActive($row['module_id']))||($row['kind']==='marketplace_settle' && (!MarketplacePayments::configuration()['automatic_settlement'] || MarketplacePayments::configuration()['provider']!=='stripe'))||($transport===null&&in_array($row['kind'],['newsletter','newsletter_confirm','dating_confirm','forum_mail'],true)&&Settings::get('smtp_host')==='')) {
             $db->execute("UPDATE goldensite_module_jobs SET run_at=UNIX_TIMESTAMP()+60 WHERE id=? AND state IN ('queued','retry')",[$id]);
             return 'paused';
         }
@@ -39,7 +39,7 @@ final class ModuleJobs
         if ((int)$db->getConnection()->query('SELECT ROW_COUNT()')->fetchColumn()!==1) return $row['state'];
         try {
             $payload=json_decode(SecretStore::open($row['payload']),true,32,JSON_THROW_ON_ERROR);
-            $result=match($row['kind']) {'automation'=>AutomationEngine::executeQueued($payload,$transport),'dating_confirm'=>DatingService::deliverConfirmation($payload,$transport),'password_reset'=>PasswordRecovery::deliver($payload,$transport),'forum_notify'=>\Modules\GoldensiteForum\Notifications::deliver($payload,$transport),'forum_mail'=>\Modules\GoldensiteForum\Notifications::mail($payload,$transport),default=>NewsletterService::deliver($row['kind'],$payload,$transport)};
+            $result=match($row['kind']) {'marketplace_settle'=>MarketplaceSettlements::deliver($payload,$transport),'automation'=>AutomationEngine::executeQueued($payload,$transport),'dating_confirm'=>DatingService::deliverConfirmation($payload,$transport),'password_reset'=>PasswordRecovery::deliver($payload,$transport),'forum_notify'=>\Modules\GoldensiteForum\Notifications::deliver($payload,$transport),'forum_mail'=>\Modules\GoldensiteForum\Notifications::mail($payload,$transport),default=>NewsletterService::deliver($row['kind'],$payload,$transport)};
             $state=$result===null?'cancelled':($result?'done':((int)$row['attempts']<4?'retry':'failed'));
         } catch (\Throwable $e) { $state=(int)$row['attempts']<4?'retry':'failed'; }
         $delay=min(3600,60*2**(int)$row['attempts']);

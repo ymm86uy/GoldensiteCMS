@@ -22,7 +22,19 @@ Una reserva descuenta inventario una sola vez. Iniciar el pago fija la comisión
 
 Una transferencia bancaria permanece pendiente hasta que el administrador comprueba el ingreso en su banco e introduce su referencia y contraseña. Subir un comprobante no confirma automáticamente un pago.
 
-La atención de la reserva, la confirmación del comprador y la liquidación son operaciones distintas. Solo un pago verificado y una reserva atendida permiten confirmar la entrega. Después, el administrador puede registrar la transferencia al vendedor que ya realizó fuera del CMS. Este registro no envía dinero ni implementa una transferencia automática mediante Stripe Connect. Los gastos del proveedor, impuestos y transporte no se descuentan automáticamente del ejemplo de comisión.
+La atención de la reserva, la confirmación del comprador y la liquidación son operaciones distintas. Solo un pago verificado y una reserva atendida permiten confirmar la entrega. Con la opción automática desactivada, el administrador registra la transferencia al vendedor que ya realizó fuera del CMS. Los gastos del proveedor, impuestos y transporte no se descuentan automáticamente del ejemplo de comisión.
+
+## Liquidación automática con Stripe Connect
+
+La opción automática utiliza la tabla de cuentas de liquidación del vendedor y la cola ModuleJobs existentes. Vincular una cuenta requiere contraseña administrativa; la API del proveedor comprueba su identificador, la capacidad de transferencias y su habilitación para recibir desembolsos. No se solicitan ni almacenan sus claves o números de cuenta bancaria. Las cuentas de pruebas y reales se mantienen separadas. No se cambia un destinatario con liquidaciones abiertas.
+
+La confirmación del comprador registra la entrega y la tarea en una sola transacción. El importe neto se conserva desde el inicio del pago, junto con la comisión acordada. Repetir la confirmación no crea otra tarea. La transferencia se procesa exclusivamente mediante el trabajador de módulos ya existente, no durante la petición del comprador. Configurar su ejecución periódica y comprobar su actividad antes de habilitar liquidaciones reales.
+
+El trabajador comprueba otra vez al vendedor, el cargo original, el importe y los avisos de revisión. Envía el neto a la cuenta conectada mediante Stripe Transfers, asociado al cargo y con una clave idempotente estable. La comisión permanece en la cuenta de la plataforma; los gastos de Stripe, devoluciones y contracargos se concilian aparte. Una transferencia a una cuenta conectada no acredita por sí sola un ingreso en su banco: Stripe aplica la programación y disponibilidad de esa cuenta. El país, la relación entre cuentas y el modelo comercial deben estar admitidos por Stripe Connect. [Transferencias separadas del cobro](https://docs.stripe.com/connect/separate-charges-and-transfers).
+
+Una pérdida de respuesta conserva el intento y su destinatario. Los reintentos próximos mantienen el mismo importe y clave; pasado el periodo de seguridad no se reenvía automáticamente. La administración puede consultar una transferencia existente por su identificador, sin crear otra. Las cuentas incompletas bloquean el proceso; después de corregirlas se puede preparar de nuevo una tarea que todavía no intentó enviar dinero. Una comisión del 100 % deja un neto cero y no inventa una transferencia de valor cero.
+
+Las transferencias bancarias manuales continúan por su recorrido anterior. No se presenta como automática una transferencia bancaria que el CMS no ejecuta. Un reembolso o una disputa posteriores a una transferencia ya efectuada requieren conciliación y, si corresponde, reversión en el proveedor; esta integración no garantiza recuperar automáticamente dinero ya transferido.
 
 ## Recuperación y conciliación
 
@@ -40,4 +52,4 @@ Referencias oficiales: [Checkout](https://docs.stripe.com/api/checkout/sessions/
 
 ## Evolución del producto
 
-El objetivo funcional incluye portal del vendedor, logística y seguimiento, reputación basada en compras verificadas, devoluciones, disputas y liquidaciones automatizadas con un proveedor habilitado. Estas capacidades se incorporarán sobre el Marketplace nativo después de comprobar la compra; no están anunciadas como disponibles por esta integración.
+El objetivo funcional incluye portal del vendedor, logística y seguimiento, reputación basada en compras verificadas y gestión completa de devoluciones y disputas. Estas capacidades se incorporarán sobre el Marketplace nativo después de comprobar la compra y la liquidación externa; no están anunciadas como disponibles por esta integración.

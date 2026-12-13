@@ -1,6 +1,6 @@
 <?php
 // Reuses tests/marketplace.php against an isolated native Commercial installation.
-foreach(['app/Core/MarketplaceCommission.php','app/Core/MarketplacePayments.php','app/Core/StripeCheckout.php','app/Core/MarketplaceReservations.php','app/Core/SafeHttp.php','app/Core/Router.php','app/Middleware/MaintenanceMiddleware.php','routes/modules.php','modules/GoldensiteMarketplace/Controllers/MarketplaceController.php','public/assets/marketplace.css','views/marketplace/store.php','views/admin/marketplace.php'] as $path)checkInstall(copy($root.'/'.$path,$fixture.'/'.$path),'Marketplace existente: '.$path);
+foreach(['app/Core/MarketplaceCommission.php','app/Core/MarketplacePayments.php','app/Core/MarketplaceSettlements.php','app/Core/ModuleJobs.php','app/Core/StripeCheckout.php','app/Core/MarketplaceReservations.php','app/Core/SafeHttp.php','app/Core/Router.php','app/Middleware/MaintenanceMiddleware.php','routes/modules.php','modules/GoldensiteMarketplace/Controllers/MarketplaceController.php','public/assets/marketplace.css','views/marketplace/store.php','views/admin/marketplace.php'] as $path)checkInstall(copy($root.'/'.$path,$fixture.'/'.$path),'Marketplace existente: '.$path);
 App\Core\SchemaMigrator::migrate($db,file_get_contents($root.'/database/schema.sql'),['goldensite_marketplace_reservations','goldensite_marketplace_payment_checks']);
 checkInstall(App\Core\SchemaMigrator::migrate($db,file_get_contents($root.'/database/schema.sql'),['goldensite_marketplace_reservations','goldensite_marketplace_payment_checks'])===[],'Migración de pagos repetible sin duplicar columnas');
 installRequest('/login',['csrf_token'=>installCsrf(installRequest('/login')),'email'=>'owner@example.test','password'=>$password]);
@@ -36,5 +36,10 @@ $set=$db->prepare('INSERT INTO settings (setting_key,setting_value) VALUES (?,?)
 $composed=installRequest('/marketplace');checkInstall($composed['status']===200&&str_contains($composed['body'],'gs-site')&&str_contains($composed['body'],'Marca Marketplace de prueba'),'Marketplace reutiliza la composición y marca publicadas');
 checkInstall(preg_match_all('~<header\b[^>]*class="[^"]*\bgs-header\b~',$composed['body'])===1&&substr_count($composed['body'],'/assets/marketplace.css')===1,'Encabezado y recursos sin duplicación');
 require __DIR__.'/marketplace-payments.php';
+$payoutProcess=proc_open([PHP_BINARY,__DIR__.'/marketplace-settlements.php',$fixture],[0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']],$payoutPipes,$fixture);
+if(!is_resource($payoutProcess))throw new RuntimeException('No se pudo iniciar la prueba aislada de liquidaciones');
+fclose($payoutPipes[0]);$payoutResult=stream_get_contents($payoutPipes[1]);$payoutErrors=stream_get_contents($payoutPipes[2]);fclose($payoutPipes[1]);fclose($payoutPipes[2]);$payoutExit=proc_close($payoutProcess);
+checkInstall($payoutExit===0&&preg_match('/SETTLEMENT_CHECKS=([0-9]+)/',$payoutResult,$payoutMatch)===1,'Liquidaciones aisladas: '.$payoutErrors);
+$checks+=(int)$payoutMatch[1];
 checkInstall($commerceBefore===$db->query('SELECT * FROM goldensite_products')->fetchAll(),'Marketplace no modifica el catálogo de Commerce');
 checkInstall(!preg_match('/PHP (?:Warning|Fatal error)|PDOException|Deprecated:/',file_get_contents($log)),'Registro de Marketplace sin errores');

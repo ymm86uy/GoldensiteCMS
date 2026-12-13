@@ -48,8 +48,9 @@ final class MarketplaceController
         $pending = $db->fetch("SELECT COUNT(*) total FROM goldensite_marketplace_reservations WHERE status='pending'");
         $reservationPage = self::page('reservation_page');
         $reservationOffset = ($reservationPage-1)*30;
-        $reservations = $db->fetchAll("SELECT r.*, u.username FROM goldensite_marketplace_reservations r
-            LEFT JOIN users u ON u.id=r.buyer_id ORDER BY (r.status='pending') DESC,r.id DESC LIMIT 31 OFFSET $reservationOffset");
+        $reservations = $db->fetchAll("SELECT r.*, u.username,j.state settlement_job_state FROM goldensite_marketplace_reservations r
+            LEFT JOIN users u ON u.id=r.buyer_id LEFT JOIN goldensite_module_jobs j ON j.dedupe_key=SHA2(CONCAT('marketplace_settle:',r.id),256)
+            ORDER BY (r.status='pending') DESC,r.id DESC LIMIT 31 OFFSET $reservationOffset");
         $hasMoreReservations = count($reservations)>30;
         $reservations = array_slice($reservations,0,30);
         $history = $db->fetchAll('SELECT o.id,o.total_amount,o.quantity,o.status,o.created_at,p.title
@@ -58,12 +59,34 @@ final class MarketplaceController
         $commissionRate = \App\Core\Settings::get('marketplace_commission_percent','0.00');
         $commissionPreview = \App\Core\MarketplaceCommission::quote(10000, \App\Core\MarketplaceCommission::rate($commissionRate));
         $paymentConfig = \App\Core\MarketplacePayments::configuration();
-        ConsoleView::render('marketplace', compact('base','error','notice','q','page','hasNext','products','vendors','categories','edit','counts','pending','reservations','reservationPage','hasMoreReservations','history','links','commissionRate','commissionPreview','paymentConfig'), 'Goldensite Marketplace');
+        $payoutAccounts = $db->fetchAll("SELECT vendor_id,payout_method,account_details FROM goldensite_vendor_payout_accounts WHERE payout_method IN ('stripe_test','stripe_live') ORDER BY vendor_id,id");
+        $settlementJobs = \App\Core\ModuleJobs::counts('marketplace-settlements');
+        ConsoleView::render('marketplace', compact('base','error','notice','q','page','hasNext','products','vendors','categories','edit','counts','pending','reservations','reservationPage','hasMoreReservations','history','links','commissionRate','commissionPreview','paymentConfig','payoutAccounts','settlementJobs'), 'Goldensite Marketplace');
     }
 
     private function manage(Database $db): string
     {
         $action = ConsoleView::field($_POST,'action',32);
+        if ($action === 'resume_settlement') {
+            ConsoleView::password();
+            \App\Core\MarketplaceSettlements::resume(self::number('reservation_id',1,2147483647));
+            ConsoleView::audit('marketplace_settlement_resumed','reservation_id='.(int)$_POST['reservation_id']);
+            return 'Liquidación preparada en la cola existente. El trabajador comprobará de nuevo sus condiciones.';
+        }
+        if ($action === 'save_payout_account') {
+            ConsoleView::password();
+            try { \App\Core\MarketplaceSettlements::saveAccount(self::number('vendor_id',1,2147483647),ConsoleView::field($_POST,'stripe_account',110)); }
+            catch (\RuntimeException $error) { throw new \InvalidArgumentException('No se pudo verificar la cuenta con Stripe. No se guardó un nuevo destinatario.'); }
+            ConsoleView::audit('marketplace_payout_account_saved','vendor_id='.(int)$_POST['vendor_id']);
+            return 'Cuenta conectada verificada para el entorno seleccionado.';
+        }
+        if ($action === 'reconcile_transfer') {
+            ConsoleView::password();
+            try { \App\Core\MarketplaceSettlements::reconcile(self::number('reservation_id',1,2147483647),ConsoleView::field($_POST,'transfer_reference',191)); }
+            catch (\RuntimeException $error) { throw new \InvalidArgumentException('No se pudo consultar la transferencia. El estado anterior se conserva.'); }
+            ConsoleView::audit('marketplace_transfer_reconciled','reservation_id='.(int)$_POST['reservation_id']);
+            return 'Transferencia verificada directamente en Stripe; no se ha enviado otra.';
+        }
         if ($action === 'reconcile_payment') {
             ConsoleView::password();
             try { $result=\App\Core\MarketplacePayments::reconcile(self::number('reservation_id',1,2147483647),ConsoleView::field($_POST,'stripe_session',191)); }
