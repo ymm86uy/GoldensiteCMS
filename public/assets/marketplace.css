@@ -1,6 +1,6 @@
 .nx-market {
-    --mkt-accent: var(--nx-admin-accent, var(--primary, #55e0a4));
-    --mkt-surface: var(--nx-admin-panel, var(--card-bg, #152018));
+    --mkt-accent: var(--nx-admin-accent, var(--gs-accent, var(--primary, #55e0a4)));
+    --mkt-surface: var(--nx-admin-panel, var(--gs-bg, var(--card-bg, #152018)));
     --mkt-border: color-mix(in srgb, currentColor 18%, transparent);
     display: grid;
     gap: 1.5rem;
@@ -44,7 +44,7 @@
     min-width: 0;
     font: inherit;
     color: inherit;
-    background: var(--nx-admin-bg, var(--bg-color, #141914));
+    background: var(--nx-admin-bg, var(--gs-bg, var(--bg-color, #141914)));
     border: 1px solid var(--mkt-border);
     border-radius: .55rem;
     padding: .55rem .7rem;

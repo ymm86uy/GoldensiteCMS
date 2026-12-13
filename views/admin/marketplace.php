@@ -1,4 +1,4 @@
-<link rel="stylesheet" href="/assets/marketplace.css">
+<link rel="stylesheet" href="/assets/marketplace.css?v=2">
 <div class="nx-market">
 <header class="nx-mkt-hero">
     <div><p class="nx-mkt-kicker">GOLDENSITE / OPERACIONES COMERCIALES</p><h1>Marketplace</h1><p>Gestiona productos, vendedores y reservas desde un solo lugar.</p></div>
@@ -90,6 +90,16 @@
     </details><?php endif; ?>
 </section>
 <div class="nx-mkt-workspace" id="mkt-ajustes">
+    <section class="nx-mkt-panel" id="mkt-comision"><h2>Comisión del Marketplace</h2>
+        <p>Define el porcentaje del administrador para la futura liquidación al vendedor.</p>
+        <form method="post" action="<?= $e($base) ?>" class="nx-mkt-form">
+            <input type="hidden" name="csrf_token" value="<?= $e($csrfToken) ?>">
+            <label>Comisión (%)<input type="number" name="commission_percent" min="0" max="100" step="0.01" required value="<?= $e($commissionRate) ?>"></label>
+            <button class="nx-btn" name="action" value="save_commission_policy">Guardar comisión</button>
+        </form>
+        <p>Ejemplo sobre USD 100.00: comisión <?= $e(\App\Core\Money::display($commissionPreview['platform_commission_cents'])) ?> · vendedor <?= $e(\App\Core\Money::display($commissionPreview['vendor_earnings_cents'])) ?>.</p>
+        <p class="nx-mkt-note">Cálculo previo a gastos del proveedor, impuestos, envío y devoluciones. No acredita cobros ni realiza transferencias. Las reservas y el historial anterior conservan sus importes.</p>
+    </section>
     <section class="nx-mkt-panel"><h2>Categorías</h2>
         <form method="post" action="<?= $e($base) ?>" class="nx-mkt-form"><input type="hidden" name="csrf_token" value="<?= $e($csrfToken) ?>"><label>Nueva categoría<input name="category_name" required maxlength="100"></label><button class="nx-btn" name="action" value="create_category">Crear categoría</button></form>
     </section>

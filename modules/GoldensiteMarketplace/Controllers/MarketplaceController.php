@@ -55,12 +55,20 @@ final class MarketplaceController
         $history = $db->fetchAll('SELECT o.id,o.total_amount,o.quantity,o.status,o.created_at,p.title
             FROM goldensite_marketplace_orders o LEFT JOIN goldensite_marketplace_products p ON p.id=o.product_id ORDER BY o.id DESC LIMIT 20');
         $links = $this->footer($db);
-        ConsoleView::render('marketplace', compact('base','error','notice','q','page','hasNext','products','vendors','categories','edit','counts','pending','reservations','reservationPage','hasMoreReservations','history','links'), 'Goldensite Marketplace');
+        $commissionRate = \App\Core\Settings::get('marketplace_commission_percent','0.00');
+        $commissionPreview = \App\Core\MarketplaceCommission::quote(10000, \App\Core\MarketplaceCommission::rate($commissionRate));
+        ConsoleView::render('marketplace', compact('base','error','notice','q','page','hasNext','products','vendors','categories','edit','counts','pending','reservations','reservationPage','hasMoreReservations','history','links','commissionRate','commissionPreview'), 'Goldensite Marketplace');
     }
 
     private function manage(Database $db): string
     {
         $action = ConsoleView::field($_POST,'action',32);
+        if ($action === 'save_commission_policy') {
+            $rate = \App\Core\MarketplaceCommission::rate($_POST['commission_percent'] ?? null);
+            \App\Core\Settings::set('marketplace_commission_percent', Money::decimal($rate));
+            ConsoleView::audit('marketplace_commission_saved', 'basis_points='.$rate);
+            return 'Comisión guardada para preparar la integración de pagos. Las reservas existentes no cambian.';
+        }
         if ($action === 'create_category') {
             $name = ConsoleView::field($_POST,'category_name',100);
             if ($name === '') throw new \InvalidArgumentException('Escribe un nombre para la categoría.');
@@ -256,6 +264,11 @@ final class MarketplaceController
         ob_start();
         require dirname(__DIR__,3).'/views/marketplace/store.php';
         $content = ob_get_clean();
+        $document = \App\Core\CompositionStudio::publicDocument($siteTitle, $content);
+        if ($document !== null) {
+            echo \App\Core\FrontendRuntime::decorate($document);
+            return;
+        }
         require dirname(__DIR__,3).'/views/layouts/main.php';
     }
 

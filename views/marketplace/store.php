@@ -1,4 +1,4 @@
-<link rel="stylesheet" href="/assets/marketplace.css">
+<link rel="stylesheet" href="/assets/marketplace.css?v=2">
 <section class="nx-market nx-mkt-store" aria-label="Goldensite Marketplace">
 <header class="nx-mkt-hero">
     <div><p class="nx-mkt-kicker">GOLDENSITE / RED DE TIENDAS</p><h1>Marketplace</h1><p>Encuentra productos de distintos vendedores y reserva desde tu cuenta.</p></div>

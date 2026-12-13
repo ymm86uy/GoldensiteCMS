@@ -170,6 +170,11 @@ try {
         else $db->prepare("UPDATE goldensite_module_offers SET tier=? WHERE module_id='release-backup'")->execute([$previousTier]);
         installRequest('/logout',['csrf_token'=>$token]);
     }
+    if (getenv('GOLDENSITE_TEST_MARKETPLACE')==='1') {
+        require __DIR__.'/marketplace-local.php';
+        echo "OK: $checks comprobaciones de Marketplace e instalación aislada.\n";
+        return;
+    }
     if (getenv('GOLDENSITE_TEST_GALLERY_MOTION')==='1') {
         require __DIR__.'/gallery-motion.php';
         echo "OK: $checks comprobaciones de Gallery & Motion FX e instalación aislada.\n";
