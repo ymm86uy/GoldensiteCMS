@@ -45,6 +45,12 @@ $body=html_entity_decode($scan['body'],ENT_QUOTES|ENT_HTML5,'UTF-8');
 $auditChecks=['http_ok'=>$scan['status']===200,'public_backup'=>str_contains($body,'public/audit-fixture.bak'),
     'admin_mfa'=>str_contains($body,'Administrador sin segundo factor'),'integrity'=>str_contains($body,'Diferencia frente al paquete de referencia'),
     'redacted'=>!str_contains($body,'AUDIT_PRIVATE_MARKER_QA')];
+if(in_array(false,$auditChecks,true)) {
+    $auditDiagnostic=json_decode($db->query('SELECT report_json FROM goldensite_security_audits ORDER BY id DESC LIMIT 1')->fetchColumn()?:'{}',true);
+    $auditChecks['coverage']=$auditDiagnostic['coverage']??[];
+    $auditChecks['limits']=$auditDiagnostic['limits']??[];
+    $auditChecks['accounts']=$db->query("SELECT role,role_id,status,(totp_secret IS NOT NULL AND totp_secret<>'') AS mfa FROM users WHERE role='admin' OR role_id=1")->fetchAll(PDO::FETCH_ASSOC);
+}
 checkInstall(!in_array(false,$auditChecks,true),'Falló el informe de auditoría: '.json_encode($auditChecks,JSON_THROW_ON_ERROR));
 checkInstall(installRequest($auditRoute,['csrf_token'=>installCsrf($page)])['status']===429,'La frecuencia de auditoría no quedó limitada.');
 $store=new Modules\GoldensiteSecurityAudit\AuditHistory($db);
