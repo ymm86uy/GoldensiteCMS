@@ -64,6 +64,10 @@ final class MarketplaceReservations
             if (!$row || ($buyer !== null && (int)$row['buyer_id'] !== $buyer) || $row['status'] !== 'pending') {
                 throw new \InvalidArgumentException('La reserva ya no está pendiente o no está disponible.');
             }
+            if (($state==='cancelled' && ($row['payment_status']??'unpaid')!=='unpaid')
+                || ($state==='fulfilled' && !in_array($row['payment_status']??'unpaid',['unpaid','paid'],true))) {
+                throw new \InvalidArgumentException('Este pago requiere conciliación antes de modificar la reserva. No se devolverá inventario de un cobro abierto.');
+            }
             if ($state === 'cancelled') {
                 $db->execute('UPDATE goldensite_marketplace_products SET stock=stock+? WHERE id=?', [$row['quantity'],$row['product_id']]);
             }

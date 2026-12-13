@@ -945,12 +945,37 @@ CREATE TABLE IF NOT EXISTS goldensite_marketplace_reservations (
   store_name VARCHAR(100) NOT NULL,
   quantity INT NOT NULL,
   total_cents INT NOT NULL,
+  payment_status VARCHAR(16) NOT NULL DEFAULT 'unpaid',
+  payment_provider VARCHAR(16) NULL,
+  payment_mode VARCHAR(4) NULL,
+  payment_token CHAR(32) NULL,
+  payment_reference VARCHAR(191) NULL,
+  payment_intent VARCHAR(191) NULL,
+  payment_url TEXT NULL,
+  payment_currency CHAR(3) NOT NULL DEFAULT 'USD',
+  commission_bps INT NULL,
+  platform_commission_cents INT NULL,
+  vendor_earnings_cents INT NULL,
+  payment_verified_at DATETIME NULL,
+  payment_started_at DATETIME NULL,
+  delivery_confirmed_at DATETIME NULL,
+  settlement_status VARCHAR(16) NOT NULL DEFAULT 'held',
+  settlement_reference VARCHAR(191) NULL,
   status VARCHAR(16) NOT NULL DEFAULT 'pending',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX marketplace_buyer (buyer_id,id),
+  UNIQUE KEY marketplace_payment_reference (payment_provider,payment_mode,payment_reference),
   INDEX marketplace_reservation_status (status,id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+
+CREATE TABLE IF NOT EXISTS goldensite_marketplace_payment_checks (
+  payment_intent VARCHAR(191) NOT NULL,
+  payment_mode VARCHAR(4) NOT NULL,
+  needs_review INT NOT NULL DEFAULT 0,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (payment_intent,payment_mode)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS goldensite_quarantine (
   `id` int(11) NOT NULL AUTO_INCREMENT,

@@ -49,6 +49,14 @@ final class SchemaMigrator
                 $changes[] = "$table.{$column[1]}";
             }
         }
+        if (in_array('goldensite_marketplace_reservations',array_column($statements,1),true)
+            && str_contains($sql,'UNIQUE KEY marketplace_payment_reference')) {
+            $indexes=$db->query('SHOW INDEX FROM goldensite_marketplace_reservations')->fetchAll(PDO::FETCH_ASSOC);
+            if (!in_array('marketplace_payment_reference',array_column($indexes,'Key_name'),true)) {
+                $db->exec('CREATE UNIQUE INDEX marketplace_payment_reference ON goldensite_marketplace_reservations (payment_provider,payment_mode,payment_reference)');
+                $changes[]='goldensite_marketplace_reservations.marketplace_payment_reference';
+            }
+        }
         if (in_array('goldensite_chat_rooms',array_column($statements,1),true)) self::seedChatRooms($db);
         if ($schema !== null || $tables!==null) return $changes;
         if (SessionSchema::ensure($db)) $changes[] = 'active_sessions.unique session identifier';

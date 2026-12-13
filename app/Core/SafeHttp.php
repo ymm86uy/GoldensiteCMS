@@ -82,11 +82,17 @@ final class SafeHttp
 
     public static function postJson(string $url,array $payload): bool { $r=self::postJsonResponse($url,json_encode($payload,JSON_THROW_ON_ERROR)); return $r['status']>=200&&$r['status']<300; }
     public static function postJsonResponse(string $url,string $json,array $headers=[],int $timeout=8): array {
+        return self::postResponse($url,$json,$headers,$timeout,'application/json');
+    }
+    public static function postFormResponse(string $url,array $fields,array $headers=[],int $timeout=8): array {
+        return self::postResponse($url,http_build_query($fields,'','&',PHP_QUERY_RFC3986),$headers,$timeout,'application/x-www-form-urlencoded');
+    }
+    private static function postResponse(string $url,string $json,array $headers,int $timeout,string $contentType): array {
         $failure=['status'=>0,'body'=>'','retry_after'=>null,'duration_ms'=>0];
         try { $parts=EnterpriseOidc::url($url); } catch (\InvalidArgumentException $e) { return $failure; }
         $host=$parts['host']; $addresses=[]; foreach (dns_get_record($host,DNS_A|DNS_AAAA)?:[] as $record) { $ip=$record['ip']??$record['ipv6']??null; if (!$ip) continue; if (!self::isPublicIp($ip)) return $failure; $addresses[]=$ip; } if (!$addresses||strlen($json)>65536) return $failure;
         foreach ($headers as $header) if (!is_string($header)||preg_match('/[\r\n]/',$header)) return $failure;
-        $timeout=max(3,min(90,$timeout));$body=''; $retry=null; $ip=$addresses[0]; $curl=curl_init($url); self::useSystemTrust($curl); $headers[]='Content-Type: application/json';
+        $timeout=max(3,min(90,$timeout));$body=''; $retry=null; $ip=$addresses[0]; $curl=curl_init($url); self::useSystemTrust($curl); $headers[]='Content-Type: '.$contentType;
         curl_setopt_array($curl,[CURLOPT_POST=>true,CURLOPT_POSTFIELDS=>$json,CURLOPT_HTTPHEADER=>$headers,CURLOPT_PROTOCOLS=>CURLPROTO_HTTPS,CURLOPT_FOLLOWLOCATION=>false,CURLOPT_SSL_VERIFYPEER=>true,CURLOPT_SSL_VERIFYHOST=>2,CURLOPT_CONNECTTIMEOUT=>3,CURLOPT_TIMEOUT=>$timeout,CURLOPT_PROXY=>'',CURLOPT_RESOLVE=>[$host.':443:'.(str_contains($ip,':')?'['.$ip.']':$ip)],CURLOPT_WRITEFUNCTION=>static function($ch,$chunk) use (&$body) { if (strlen($body)+strlen($chunk)>65536) return 0; $body.=$chunk; return strlen($chunk); },CURLOPT_HEADERFUNCTION=>static function($ch,$line) use (&$retry) { if (preg_match('/^Retry-After:\s*(\d{1,5})/i',$line,$m)) $retry=min(3600,(int)$m[1]); return strlen($line); }]);
         try { $ok=curl_exec($curl); return ['status'=>$ok?(int)curl_getinfo($curl,CURLINFO_HTTP_CODE):0,'body'=>$ok?$body:'','retry_after'=>$retry,'duration_ms'=>(int)round(curl_getinfo($curl,CURLINFO_TOTAL_TIME)*1000)]; } finally { curl_close($curl); }
     }

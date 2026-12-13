@@ -10,14 +10,25 @@
 <?php if ($tab==='orders'): ?>
 <section class="nx-mkt-panel">
     <h2>Mis reservas</h2>
+    <?php if (isset($_GET['payment_return'])): ?><p class="nx-mkt-note">El regreso del proveedor no confirma el pago. El estado se actualizará al recibir su notificación verificada.</p><?php endif; ?>
     <?php if (!$buyer): ?><p><a class="nx-mkt-button" href="/login?return_to=%2Fmarketplace%3Ftab%3Dorders">Inicia sesión para consultar tus reservas</a></p><?php endif; ?>
     <?php if ($buyer && !$orders): ?><p>Todavía no tienes reservas en esta página.</p><?php endif; ?>
     <?php foreach ($orders as $row): ?>
     <article class="nx-mkt-line nx-mkt-inline">
         <div><strong>#<?= (int)$row['id'] ?> · <?= $e($row['product_title']) ?></strong><small><?= $e($row['store_name']) ?> · <?= (int)$row['quantity'] ?> unidades · <?= $e($row['created_at']) ?></small></div>
         <div><?= $e(\App\Core\Money::display((int)$row['total_cents'])) ?><small><?= $e(['pending'=>'Pendiente','fulfilled'=>'Atendida','cancelled'=>'Cancelada'][$row['status']]??'') ?></small></div>
-        <?php if ($row['status']==='pending'): ?><form method="post" action="/marketplace">
+        <div><small>Pago: <?= $e(['unpaid'=>'Sin pago','preparing'=>'Preparando','pending'=>'Pendiente de verificación','paid'=>'Verificado','review'=>'Revisión de pago'][$row['payment_status']]??'Sin pago') ?><?= $row['payment_mode']==='test'?' · PRUEBA':'' ?></small></div>
+        <?php if ($row['payment_provider']==='bank_transfer' && $row['payment_status']==='pending'): ?><p class="nx-mkt-description"><?= $e($paymentConfig['bank_instructions']) ?></p><?php endif; ?>
+        <?php if ($row['status']==='pending' && $row['payment_status']==='unpaid'): ?><form method="post" action="/marketplace">
             <input type="hidden" name="csrf_token" value="<?= $e($csrfToken) ?>"><input type="hidden" name="reservation_id" value="<?= (int)$row['id'] ?>"><button class="nx-mkt-button secondary" name="action" value="cancel">Cancelar reserva</button>
+        </form><?php endif; ?>
+        <?php if ($paymentConfig['provider']!=='disabled' && $row['status']==='pending' && in_array($row['payment_status'],['unpaid','preparing','pending'],true)): ?><form method="post" action="/marketplace">
+            <input type="hidden" name="csrf_token" value="<?= $e($csrfToken) ?>"><input type="hidden" name="reservation_id" value="<?= (int)$row['id'] ?>">
+            <button class="nx-mkt-button" name="action" value="pay"><?= $paymentConfig['provider']==='stripe'?'Continuar con Stripe':'Ver instrucciones de pago' ?></button>
+        </form><?php endif; ?>
+        <?php if ($row['status']==='fulfilled' && $row['payment_status']==='paid' && $row['delivery_confirmed_at']===null): ?><form method="post" action="/marketplace">
+            <input type="hidden" name="csrf_token" value="<?= $e($csrfToken) ?>"><input type="hidden" name="reservation_id" value="<?= (int)$row['id'] ?>">
+            <button class="nx-mkt-button" name="action" value="confirm_delivery">Confirmar que recibí el producto</button>
         </form><?php endif; ?>
     </article>
     <?php endforeach; ?>

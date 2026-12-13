@@ -57,12 +57,25 @@ final class MarketplaceController
         $links = $this->footer($db);
         $commissionRate = \App\Core\Settings::get('marketplace_commission_percent','0.00');
         $commissionPreview = \App\Core\MarketplaceCommission::quote(10000, \App\Core\MarketplaceCommission::rate($commissionRate));
-        ConsoleView::render('marketplace', compact('base','error','notice','q','page','hasNext','products','vendors','categories','edit','counts','pending','reservations','reservationPage','hasMoreReservations','history','links','commissionRate','commissionPreview'), 'Goldensite Marketplace');
+        $paymentConfig = \App\Core\MarketplacePayments::configuration();
+        ConsoleView::render('marketplace', compact('base','error','notice','q','page','hasNext','products','vendors','categories','edit','counts','pending','reservations','reservationPage','hasMoreReservations','history','links','commissionRate','commissionPreview','paymentConfig'), 'Goldensite Marketplace');
     }
 
     private function manage(Database $db): string
     {
         $action = ConsoleView::field($_POST,'action',32);
+        if ($action === 'save_payment_settings') {
+            ConsoleView::password();
+            \App\Core\MarketplacePayments::save($_POST);
+            ConsoleView::audit('marketplace_payment_settings_saved');
+            return 'Método de pago guardado. Comprueba el recorrido con la cuenta de pruebas antes de activar cobros reales.';
+        }
+        if (in_array($action,['confirm_bank','record_settlement'],true)) {
+            ConsoleView::password();
+            \App\Core\MarketplacePayments::recordManual(self::number('reservation_id',1,2147483647),$action,ConsoleView::field($_POST,'payment_reference',191));
+            ConsoleView::audit('marketplace_'.$action,'reservation_id='.(int)$_POST['reservation_id']);
+            return 'Operación bancaria registrada. No se ha enviado una transferencia desde el CMS.';
+        }
         if ($action === 'save_commission_policy') {
             $rate = \App\Core\MarketplaceCommission::rate($_POST['commission_percent'] ?? null);
             \App\Core\Settings::set('marketplace_commission_percent', Money::decimal($rate));
@@ -211,6 +224,7 @@ final class MarketplaceController
         $category = is_string($_GET['category'] ?? null) ? mb_substr($_GET['category'],0,100) : '';
         $sort = is_string($_GET['sort'] ?? null) ? $_GET['sort'] : '';
         $hasNext = false;
+        $paymentConfig = \App\Core\MarketplacePayments::configuration();
         if (!$available) {
             http_response_code(403);
         } else {
@@ -227,6 +241,13 @@ final class MarketplaceController
                     } elseif ($action === 'cancel') {
                         MarketplaceReservations::resolve(self::number('reservation_id',1,2147483647),'cancelled',(int)$buyer);
                         $_SESSION['marketplace_notice'] = 'Reserva cancelada. Las unidades volvieron al catálogo.';
+                    } elseif ($action === 'pay') {
+                        $target = \App\Core\MarketplacePayments::start(self::number('reservation_id',1,2147483647),(int)$buyer);
+                        if ($target!==null) { header('Location: '.$target,true,303);return; }
+                        $_SESSION['marketplace_notice'] = 'Consulta las instrucciones bancarias y usa tu número de reserva como referencia. La administración verificará el ingreso.';
+                    } elseif ($action === 'confirm_delivery') {
+                        \App\Core\MarketplacePayments::confirmDelivery(self::number('reservation_id',1,2147483647),(int)$buyer);
+                        $_SESSION['marketplace_notice'] = 'Confirmación de entrega procesada. Solo una entrega pagada y atendida habilita la liquidación.';
                     } else {
                         throw new \InvalidArgumentException('Operación no disponible.');
                     }
@@ -235,6 +256,10 @@ final class MarketplaceController
                 } catch (\InvalidArgumentException $exception) {
                     http_response_code(422);
                     $error = $exception->getMessage();
+                    $tab = 'orders';
+                } catch (\RuntimeException $exception) {
+                    http_response_code(503);
+                    $error = 'El proveedor no completó la solicitud. Reintenta desde la misma reserva; el estado del cobro se conserva.';
                     $tab = 'orders';
                 }
             }
@@ -273,6 +298,18 @@ final class MarketplaceController
     }
 
     public function publicCheckout(): void { $this->publicStore(); }
+
+    public function stripeWebhook(): void
+    {
+        header('Content-Type: application/json');header('Cache-Control: no-store');
+        if (($_SERVER['CONTENT_TYPE']??'')!=='application/json') { http_response_code(415);echo '{"received":false}';return; }
+        $body=file_get_contents('php://input',false,null,0,65537);
+        try {
+            \App\Core\MarketplacePayments::receive($body===false?'':$body,$_SERVER['HTTP_STRIPE_SIGNATURE']??'');
+            echo '{"received":true}';
+        } catch (\InvalidArgumentException $error) { http_response_code(400);echo '{"received":false}'; }
+        catch (\Throwable $error) { http_response_code(503);echo '{"received":false}'; }
+    }
 
     private function catalog(Database $db,string $q,string $category,string $sort,int $page,bool $public): array
     {

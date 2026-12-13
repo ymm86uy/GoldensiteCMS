@@ -1,6 +1,8 @@
 <?php
 // Reuses tests/marketplace.php against an isolated native Commercial installation.
-foreach(['app/Core/MarketplaceCommission.php','modules/GoldensiteMarketplace/Controllers/MarketplaceController.php','public/assets/marketplace.css','views/marketplace/store.php','views/admin/marketplace.php'] as $path)checkInstall(copy($root.'/'.$path,$fixture.'/'.$path),'Marketplace existente: '.$path);
+foreach(['app/Core/MarketplaceCommission.php','app/Core/MarketplacePayments.php','app/Core/StripeCheckout.php','app/Core/MarketplaceReservations.php','app/Core/SafeHttp.php','app/Core/Router.php','app/Middleware/MaintenanceMiddleware.php','routes/modules.php','modules/GoldensiteMarketplace/Controllers/MarketplaceController.php','public/assets/marketplace.css','views/marketplace/store.php','views/admin/marketplace.php'] as $path)checkInstall(copy($root.'/'.$path,$fixture.'/'.$path),'Marketplace existente: '.$path);
+App\Core\SchemaMigrator::migrate($db,file_get_contents($root.'/database/schema.sql'),['goldensite_marketplace_reservations','goldensite_marketplace_payment_checks']);
+checkInstall(App\Core\SchemaMigrator::migrate($db,file_get_contents($root.'/database/schema.sql'),['goldensite_marketplace_reservations','goldensite_marketplace_payment_checks'])===[],'Migración de pagos repetible sin duplicar columnas');
 installRequest('/login',['csrf_token'=>installCsrf(installRequest('/login')),'email'=>'owner@example.test','password'=>$password]);
 checkInstall(installRequest('/admin/marketplace')['status']===403,'Marketplace exige su licencia');
 $opts=['private_key_type'=>OPENSSL_KEYTYPE_EC,'curve_name'=>'prime256v1'];if(is_file($ssl=dirname(PHP_BINARY).'/extras/ssl/openssl.cnf'))$opts['config']=$ssl;$key=openssl_pkey_new($opts);if(!$key||!openssl_pkey_export($key,$private,null,$opts))throw new RuntimeException('No se pudo preparar la identidad temporal');file_put_contents($fixture.'/config/license-public.pem',openssl_pkey_get_details($key)['key']);if(is_file($fixture.'/config/catalog-policy.nfx'))unlink($fixture.'/config/catalog-policy.nfx');
@@ -33,5 +35,6 @@ $design=App\Core\CompositionStudio::defaults();$design['name']='Marca Marketplac
 $set=$db->prepare('INSERT INTO settings (setting_key,setting_value) VALUES (?,?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)');foreach(['builder_published_spec'=>json_encode($design),'use_ai_frontend'=>'1'] as $key=>$value)$set->execute([$key,$value]);
 $composed=installRequest('/marketplace');checkInstall($composed['status']===200&&str_contains($composed['body'],'gs-site')&&str_contains($composed['body'],'Marca Marketplace de prueba'),'Marketplace reutiliza la composición y marca publicadas');
 checkInstall(preg_match_all('~<header\b[^>]*class="[^"]*\bgs-header\b~',$composed['body'])===1&&substr_count($composed['body'],'/assets/marketplace.css')===1,'Encabezado y recursos sin duplicación');
+require __DIR__.'/marketplace-payments.php';
 checkInstall($commerceBefore===$db->query('SELECT * FROM goldensite_products')->fetchAll(),'Marketplace no modifica el catálogo de Commerce');
 checkInstall(!preg_match('/PHP (?:Warning|Fatal error)|PDOException|Deprecated:/',file_get_contents($log)),'Registro de Marketplace sin errores');

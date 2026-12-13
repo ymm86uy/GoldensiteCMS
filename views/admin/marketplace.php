@@ -69,6 +69,16 @@
         <td>#<?= (int)$row['id'] ?><small><?= $e($row['created_at']) ?></small></td><td><?= $e($row['username']??('Cuenta #'.$row['buyer_id'])) ?></td>
         <td><?= $e($row['product_title']) ?><small><?= (int)$row['quantity'] ?> unidades · <?= $e($row['store_name']) ?></small></td><td><?= $e(\App\Core\Money::display((int)$row['total_cents'])) ?></td>
         <td><?= $e(['pending'=>'Pendiente','fulfilled'=>'Atendida','cancelled'=>'Cancelada'][$row['status']]??'') ?>
+        <small>Pago: <?= $e(['unpaid'=>'Sin pago','preparing'=>'Preparando','pending'=>'Pendiente de confirmación','paid'=>'Verificado','review'=>'Requiere revisión'][$row['payment_status']]??'Sin pago') ?><?= $row['payment_mode']==='test'?' · PRUEBA':'' ?></small>
+        <?php if ($row['commission_bps']!==null): ?><small>Comisión <?= $e(\App\Core\Money::display((int)$row['platform_commission_cents'])) ?> · vendedor <?= $e(\App\Core\Money::display((int)$row['vendor_earnings_cents'])) ?></small><?php endif; ?>
+        <?php if ($row['payment_status']==='paid'): ?><small>Liquidación: <?= $e(['held'=>'Esperando entrega confirmada','ready'=>'Lista para pagar al vendedor','paid'=>'Registrada'][$row['settlement_status']]??'Revisar') ?></small><?php endif; ?>
+        <?php if (($row['payment_provider']==='bank_transfer' && $row['payment_status']==='pending') || ($row['payment_status']==='paid' && $row['settlement_status']==='ready')): ?>
+        <form method="post" action="<?= $e($base) ?>" class="nx-mkt-form">
+            <input type="hidden" name="csrf_token" value="<?= $e($csrfToken) ?>"><input type="hidden" name="reservation_id" value="<?= (int)$row['id'] ?>">
+            <label>Referencia del movimiento bancario<input name="payment_reference" maxlength="191" required></label>
+            <label>Tu contraseña administrativa<input type="password" name="current_password" autocomplete="current-password" required></label>
+            <button class="nx-btn small" name="action" value="<?= $row['payment_status']==='pending'?'confirm_bank':'record_settlement' ?>"><?= $row['payment_status']==='pending'?'Confirmar ingreso recibido':'Registrar pago al vendedor ya realizado' ?></button>
+        </form><?php endif; ?>
         <?php if ($row['status']==='pending'): ?><form method="post" action="<?= $e($base) ?>" class="nx-mkt-inline">
             <input type="hidden" name="csrf_token" value="<?= $e($csrfToken) ?>"><input type="hidden" name="action" value="resolve_reservation"><input type="hidden" name="reservation_id" value="<?= (int)$row['id'] ?>">
             <button class="nx-btn small" name="status" value="fulfilled">Atender</button><button class="nx-btn small" name="status" value="cancelled">Cancelar</button>
@@ -90,6 +100,23 @@
     </details><?php endif; ?>
 </section>
 <div class="nx-mkt-workspace" id="mkt-ajustes">
+    <section class="nx-mkt-panel" id="mkt-pagos"><h2>Método de pago</h2>
+        <form method="post" action="<?= $e($base) ?>" class="nx-mkt-form" autocomplete="off">
+            <input type="hidden" name="csrf_token" value="<?= $e($csrfToken) ?>">
+            <label>Método<select name="payment_provider"><?php foreach (['disabled'=>'Solo reservas, sin pagos','stripe'=>'Stripe Checkout','bank_transfer'=>'Transferencia bancaria · confirmación manual'] as $key=>$label): ?><option value="<?= $key ?>" <?= $paymentConfig['provider']===$key?'selected':'' ?>><?= $e($label) ?></option><?php endforeach; ?></select></label>
+            <label>Entorno<select name="payment_mode"><option value="test" <?= $paymentConfig['mode']==='test'?'selected':'' ?>>Pruebas</option><option value="live" <?= $paymentConfig['mode']==='live'?'selected':'' ?>>Real</option></select></label>
+            <p>Moneda del catálogo actual: USD. Stripe muestra los medios de pago habilitados y compatibles con tu cuenta. No se convierten precios automáticamente.</p>
+            <label>Clave privada de Stripe<input type="password" name="stripe_secret" maxlength="255" autocomplete="new-password" placeholder="<?= $paymentConfig['secret_saved']?'Guardada cifrada; deja vacío para conservar':'Configura una clave del entorno seleccionado' ?>"></label>
+            <label>Firma del webhook de Stripe<input type="password" name="stripe_webhook" maxlength="255" autocomplete="new-password" placeholder="<?= $paymentConfig['webhook_saved']?'Guardada cifrada; deja vacío para conservar':'Configura el secreto de firma del endpoint' ?>"></label>
+            <p>Endpoint: <code><?= $e(rtrim(\App\Core\Environment::get('APP_URL'),'/').\App\Core\MarketplacePayments::WEBHOOK) ?></code></p>
+            <p>Eventos: checkout.session.completed, checkout.session.async_payment_succeeded, checkout.session.async_payment_failed, checkout.session.expired, charge.refunded y charge.dispute.created.</p>
+            <label>Instrucciones para transferencia bancaria<textarea name="bank_instructions" maxlength="1500" rows="4"><?= $e($paymentConfig['bank_instructions']) ?></textarea></label>
+            <label><input type="checkbox" name="live_acknowledged" value="1"> Mi cuenta está habilitada por el proveedor para operar este Marketplace y he comprobado el recorrido en pruebas.</label>
+            <label>Tu contraseña administrativa<input type="password" name="current_password" autocomplete="current-password" required></label>
+            <button class="nx-btn" name="action" value="save_payment_settings">Guardar método de pago</button>
+        </form>
+        <p class="nx-mkt-note">Stripe cobra en la cuenta del administrador configurada. La liquidación al vendedor se registra después de comprobar su transferencia bancaria; este panel no envía pagos automáticos a vendedores. Los reembolsos de Stripe se gestionan en el proveedor y sus avisos detienen la liquidación para revisión.</p>
+    </section>
     <section class="nx-mkt-panel" id="mkt-comision"><h2>Comisión del Marketplace</h2>
         <p>Define el porcentaje del administrador para la futura liquidación al vendedor.</p>
         <form method="post" action="<?= $e($base) ?>" class="nx-mkt-form">

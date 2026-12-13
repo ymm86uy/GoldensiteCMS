@@ -103,6 +103,7 @@ $router->get('/sitemap-library/{file}', [\App\Controllers\SitemapController::cla
 $router->get('/robots.txt', [\App\Controllers\SitemapController::class, 'robots']);
 $router->get('/marketplace', [\Modules\GoldensiteMarketplace\Controllers\MarketplaceController::class, 'publicStore']);
 $router->post('/marketplace', [\Modules\GoldensiteMarketplace\Controllers\MarketplaceController::class, 'publicStore']);
+$router->post(\App\Core\MarketplacePayments::WEBHOOK, [\Modules\GoldensiteMarketplace\Controllers\MarketplaceController::class, 'stripeWebhook']);
 $router->get('/dating',[\App\Controllers\DatingCommunityController::class,'index']);
 $router->post('/dating',[\App\Controllers\DatingCommunityController::class,'index']);
 $router->get('/dating/confirm',[\App\Controllers\DatingCommunityController::class,'confirm']);
