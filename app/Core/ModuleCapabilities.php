@@ -29,7 +29,7 @@ final class ModuleCapabilities
         'login-security'=>'Estilos y marca del acceso. TOTP, contraseña, CSRF y protección básica pertenecen al núcleo.',
         'marketplace'=>'Gestión de vendedores, productos, inventario y reservas. Los cobros reales y la conciliación requieren integrar una pasarela.',
         'server-downloads'=>'Biblioteca privada con colecciones, versiones, permisos por cuenta, enlaces revocables con caducidad y límite de accesos, integridad SHA-256 y registro de entregas autorizadas. Almacenar un ZIP no instala su código.',
-        'gallery'=>'Colecciones, imágenes y publicación mediante shortcode. Verifica los permisos sobre medios externos.',
+        'gallery'=>'Colecciones editables y carruseles reutilizables con proporciones, transiciones y reproducción con pausa. Se respetan el tema y el movimiento reducido.',
         'universal-importer'=>'Importación transaccional de artículos compatibles; no reproduce automáticamente temas, medios o extensiones de otros CMS.',
         'newsletter'=>'Alta con doble confirmación, bajas firmadas, borradores, programación, cola privada y resultados SMTP. Requiere SMTP y trabajador.',
         'digital-vault'=>'Protección de bloques y exclusión en buscador. Los derechos VIP requieren una fuente de autorización válida.',

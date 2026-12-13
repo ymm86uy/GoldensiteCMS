@@ -1,91 +1,43 @@
 <?php
-
+declare(strict_types=1);
 namespace App\Controllers\Admin;
-
-use App\Core\Auth;
-use App\Core\Database;
-use App\Core\GalleryCarousel;
-
+use App\Core\{AdminPath,AssetLibrary,Auth,CacheStore,ConsoleView,Database,GalleryCarousel,RequestGuard,Settings};
 class GalleryController
 {
     public function index(): void
     {
-        Auth::requireAdmin();
-        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') \App\Core\RequestGuard::csrf();
-
-        $db = Database::getInstance()->getConnection();
-        
-        // Crear tabla para almacenar galerías si no existe
-        $db->exec("CREATE TABLE IF NOT EXISTS goldensite_galleries (
-            id INT AUTO_INCREMENT PRIMARY KEY,
-            title VARCHAR(255) NOT NULL,
-            layout_type VARCHAR(50) DEFAULT 'masonry',
-            animation_fx VARCHAR(50) DEFAULT 'zoom-fade',
-            images_json LONGTEXT NOT NULL,
-            created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
-
-        $galleries = $db->query("SELECT * FROM goldensite_galleries ORDER BY id DESC")->fetchAll();
-
-        $title = "Galerías & Motion FX - GoldenSiteCMS";
-
-        ob_start();
-        require_once __DIR__ . '/../../../views/admin/gallery.php';
-        $content = ob_get_clean();
-
-        require_once __DIR__ . '/../../../views/layouts/admin.php';
+        Auth::requireAdmin();$db=Database::getInstance()->getConnection();$base=AdminPath::url('/admin/gallery');
+        $page=max(1,min(10000,(int)($_GET['page']??1)));$galleries=$db->query('SELECT * FROM goldensite_galleries ORDER BY id DESC LIMIT 21 OFFSET '.(($page-1)*20))->fetchAll();$more=count($galleries)>20;$galleries=array_slice($galleries,0,20);
+        $id=filter_var($_GET['id']??0,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);$edit=null;
+        if($id){$q=$db->prepare('SELECT * FROM goldensite_galleries WHERE id=?');$q->execute([$id]);$edit=$q->fetch()?:null;}
+        $cards=$edit?GalleryCarousel::cards(json_decode($edit['images_json'],true)):[];$options=$edit?GalleryCarousel::options((int)$edit['id']):GalleryCarousel::DEFAULTS;
+        $revision=$edit?hash('sha256',json_encode([$edit,$options])):'';$media=array_filter(AssetLibrary::items(),static fn($a)=>$a['image']);
+        $notice=$_SESSION['gallery_notice']??'';unset($_SESSION['gallery_notice']);
+        ConsoleView::render('gallery',compact('base','galleries','edit','cards','options','revision','media','notice','page','more'),'Gallery & Motion FX');
     }
-
     public function save(): void
     {
-        Auth::requireAdmin();
-        \App\Core\RequestGuard::post();
-        $title = is_string($_POST['title'] ?? null) ? mb_substr(trim($_POST['title']),0,255) : '';
-        $layout = $_POST['layout_type'] ?? 'masonry';
-        $animation = $_POST['animation_fx'] ?? 'zoom-fade';
-        if (!in_array($layout,['masonry','carousel','slider','grid'],true) || !in_array($animation,GalleryCarousel::EFFECTS,true)) {
-            http_response_code(422);
-            echo 'Elige un diseño y un efecto disponibles.';
-            return;
-        }
-        $imagesArr = $_POST['images'] ?? [];
-        $images = [];
-        foreach (is_array($imagesArr) ? $imagesArr : [] as $entry) {
-            if (!is_string($entry)) continue;
-            foreach (preg_split('/\R/', $entry) as $line) {
-                $line = trim($line);
-                if ($layout === 'carousel') {
-                    if ($line === '') continue;
-                    $card = GalleryCarousel::card(array_map('trim',explode('|',$line,3)));
-                    if ($card === null || count($images) >= 40) {
-                        http_response_code(422);
-                        echo 'El carrusel admite hasta 40 tarjetas con imágenes HTTPS o rutas locales. Revisa también los enlaces.';
-                        return;
-                    }
-                    $images[] = $card;
-                } elseif (preg_match('~^(?:https?://|/uploads/)~i', $line) && !preg_match('/[\r\n]/', $line)) {
-                    $images[$line] = $line;
-                }
+        Auth::requireAdmin();RequestGuard::post();$db=Database::getInstance()->getConnection();
+        try{
+            $title=ConsoleView::field($_POST,'title',255);$layout=ConsoleView::field($_POST,'layout_type',50)?:'masonry';$animation=ConsoleView::field($_POST,'animation_fx',50)?:'zoom-fade';
+            if($title===''||!in_array($layout,['masonry','carousel','slider','grid'],true)||!in_array($animation,GalleryCarousel::EFFECTS,true))throw new \InvalidArgumentException('Escribe un título y elige un diseño y una transición disponibles.');
+            $images=[];
+            if(isset($_POST['cards'])){
+                if(!is_array($_POST['cards'])||count($_POST['cards'])>40)throw new \InvalidArgumentException('Admite hasta 40 tarjetas.');
+                foreach($_POST['cards'] as $entry){if(!is_array($entry))throw new \InvalidArgumentException('Tarjeta inválida.');$card=GalleryCarousel::card([$entry['image']??null,$entry['title']??'',$entry['link']??'']);if(!$card)throw new \InvalidArgumentException('Revisa las imágenes y los enlaces HTTPS o locales.');$images[]=$layout==='carousel'?$card:$card[0];}
+            }else{
+                $legacy=$_POST['images']??[];if(!is_array($legacy))throw new \InvalidArgumentException('Imágenes inválidas.');
+                foreach($legacy as $entry){if(!is_string($entry))throw new \InvalidArgumentException('Imágenes inválidas.');foreach(preg_split('/\R/',$entry) as $line){$line=trim($line);if($line==='')continue;$card=GalleryCarousel::card($layout==='carousel'?array_map('trim',explode('|',$line,3)):[$line]);if(!$card||count($images)>=40)throw new \InvalidArgumentException('Admite hasta 40 imágenes HTTPS o locales con enlaces seguros.');$images[]=$layout==='carousel'?$card:$card[0];}}
             }
-        }
-        if ($layout === 'carousel' && ($title === '' || $images === [])) {
-            http_response_code(422);
-            echo 'Escribe un título y agrega al menos una tarjeta.';
-            return;
-        }
-
-        if (!empty($title)) {
-            $db = Database::getInstance()->getConnection();
-            $stmt = $db->prepare("INSERT INTO goldensite_galleries (title, layout_type, animation_fx, images_json) VALUES (:title, :layout, :anim, :images)");
-            $stmt->execute([
-                'title'  => $title,
-                'layout' => $layout,
-                'anim'   => $animation,
-                'images' => json_encode(array_values($images), JSON_THROW_ON_ERROR)
-            ]);
-        }
-
-        header('Location: /admin/gallery');
-        exit;
+            if(!$images)throw new \InvalidArgumentException('Agrega al menos una tarjeta con imagen.');
+            $id=filter_var($_POST['gallery_id']??'0',FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);if($id===false)throw new \InvalidArgumentException('Galería inválida.');
+            $options=isset($_POST['carousel_settings'])?GalleryCarousel::validateOptions($_POST):null;
+            $db->beginTransaction();
+            if($id){$q=$db->prepare('SELECT * FROM goldensite_galleries WHERE id=? FOR UPDATE');$q->execute([$id]);$current=$q->fetch();$currentOptions=GalleryCarousel::options($id,true);if(!$current||!hash_equals(hash('sha256',json_encode([$current,$currentOptions])),ConsoleView::field($_POST,'revision',64)))throw new \InvalidArgumentException('La galería cambió. Recarga antes de guardar.');$db->prepare('UPDATE goldensite_galleries SET title=?,layout_type=?,animation_fx=?,images_json=? WHERE id=?')->execute([$title,$layout,$animation,json_encode($images,JSON_THROW_ON_ERROR),$id]);}
+            else{$db->prepare('INSERT INTO goldensite_galleries (title,layout_type,animation_fx,images_json) VALUES (?,?,?,?)')->execute([$title,$layout,$animation,json_encode($images,JSON_THROW_ON_ERROR)]);$id=(int)$db->lastInsertId();}
+            if($options!==null)Settings::writeMany(['gallery_options_'.$id=>json_encode($options,JSON_THROW_ON_ERROR)]);
+            $db->commit();CacheStore::clear();ConsoleView::audit('gallery_saved','Galería '.$id);$_SESSION['gallery_notice']='Galería guardada. Las páginas que la usan muestran esta misma colección.';
+            header('Location: '.AdminPath::url('/admin/gallery').'?id='.$id,true,302);
+        }catch(\InvalidArgumentException $error){if($db->inTransaction())$db->rollBack();http_response_code(422);echo ConsoleView::escape($error->getMessage());}
     }
 }
