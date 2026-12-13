@@ -50,6 +50,7 @@ final class MetNorwayForecast
             }
             if ($forecast===null || abs($forecast['time']-$now)>21600) throw new \RuntimeException('Pronóstico fuera de vigencia.');
             $forecast['valid_at'] = gmdate('c',$forecast['time']);
+            $forecast['effect'] ??= WeatherTime::effect($forecast['condition'], $forecast['wind_speed']??null);
             unset($forecast['time']);
             return $forecast;
         } finally {
@@ -115,7 +116,8 @@ final class MetNorwayForecast
                 $symbol==='partlycloudy'=>'Parcialmente nublado', $symbol==='cloudy'=>'Nublado', $symbol==='fog'=>'Niebla',
                 default=>'Estado del cielo sin datos',
             };
-            $periods[] = ['time'=>$time,'temperature'=>round($temperature,1),'condition'=>$condition];
+            $wind=WeatherTime::windSpeed($period['data']['instant']['details']['wind_speed']??null);
+            $periods[] = ['time'=>$time,'temperature'=>round($temperature,1),'condition'=>$condition,'wind_speed'=>$wind,'effect'=>WeatherTime::effect($symbol,$wind)];
         }
         if (!$periods) throw new \RuntimeException('Pronóstico sin datos válidos.');
         return $periods;

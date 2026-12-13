@@ -6,7 +6,7 @@ final class ModuleCapabilities
     public const SCOPE=[
         'ads'=>'Banners de imagen local y anuncios de texto con programación, posición por página y exclusión de cuentas VIP autenticadas.',
         'forum'=>'Foro gratuito con moderación, encuestas, soluciones y avisos. El correo usa el trabajador de módulos y la configuración SMTP.',
-        'weather-time'=>'Reloj local y pronóstico con permiso de ubicación. MET Norway ofrece datos sin clave previa aceptación de sus condiciones.',
+        'weather-time'=>'Reloj y pronóstico con permiso de ubicación, tamaño y colores configurables, y efectos climáticos opcionales. MET Norway requiere aceptar sus condiciones.',
         'activity-log'=>'Registro, filtros y exportación de actividad. Una solicitud registrada no certifica el éxito de la operación.',
         'gdpr-banner'=>'Preferencias y control de scripts opcionales; el contenido legal debe configurarlo el responsable del sitio.',
         'sitemap'=>'Sitemap de contenido publicado y robots configurables. Comprueba APP_URL antes de publicar.',

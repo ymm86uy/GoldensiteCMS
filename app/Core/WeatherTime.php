@@ -6,6 +6,46 @@ final class WeatherTime
     public const ID = 'weather-time';
     public const SHORTCODE = '[goldensite_weather_time]';
     public const POSITIONS = ['top'=>'Inicio del contenido','bottom'=>'Final del contenido','shortcode'=>'Dentro de páginas (código corto)'];
+    public const SIZES = ['compact'=>'Compacto','standard'=>'Estándar','spacious'=>'Espacioso'];
+    public const PALETTES = ['theme'=>'Seguir el tema del sitio','light'=>'Claro','dark'=>'Oscuro','custom'=>'Colores propios'];
+    public const APPEARANCE = ['size'=>'compact','width'=>'420','clock_size'=>'28','align'=>'center','palette'=>'theme','background'=>'#111d25','text'=>'#f1f7f9','accent'=>'#b4e9f5','animation'=>'subtle'];
+
+    /** Only bounded numbers, enums and hexadecimal colors can reach the widget CSS. */
+    public static function validateAppearance(array $input): array
+    {
+        $values=[];
+        $enums=['size'=>array_keys(self::SIZES),'align'=>['left','center','right'],'palette'=>array_keys(self::PALETTES),'animation'=>['off','subtle']];
+        foreach($enums as $key=>$allowed){$value=$input[$key]??null;if(!is_string($value)||!in_array($value,$allowed,true))throw new \InvalidArgumentException('Revisa el tamaño, la alineación, los colores y el movimiento.');$values[$key]=$value;}
+        foreach(['width'=>[240,1200],'clock_size'=>[18,64]] as $key=>[$min,$max]){$value=$input[$key]??null;if(!is_string($value)||filter_var($value,FILTER_VALIDATE_INT,['options'=>['min_range'=>$min,'max_range'=>$max]])===false)throw new \InvalidArgumentException('Usa un ancho entre 240 y 1200 px y un reloj entre 18 y 64 px.');$values[$key]=$value;}
+        foreach(['background','text','accent'] as $key){$value=$input[$key]??null;if(!is_string($value)||!preg_match('/^#[a-f0-9]{6}$/iD',$value))throw new \InvalidArgumentException('Selecciona colores hexadecimales válidos.');$values[$key]=strtolower($value);}
+        return $values;
+    }
+
+    public static function appearance(): array
+    {
+        $values=[];foreach(self::APPEARANCE as $key=>$default)$values[$key]=Settings::get('weather_time_'.$key,$default);
+        try{return self::validateAppearance($values);}catch(\InvalidArgumentException){return self::APPEARANCE;}
+    }
+
+    public static function effect(string $condition, mixed $wind=null): string
+    {
+        $condition=mb_strtolower($condition);
+        return match(true){
+            str_contains($condition,'thunder'),str_contains($condition,'torment')=>'storm',
+            str_contains($condition,'snow'),str_contains($condition,'sleet'),str_contains($condition,'nieve')=>'snow',
+            str_contains($condition,'rain'),str_contains($condition,'drizzle'),str_contains($condition,'lluv'),str_contains($condition,'llov')=>'rain',
+            self::windSpeed($wind)!==null && (float)$wind>=8=>'wind',
+            str_contains($condition,'fog'),str_contains($condition,'niebla'),str_contains($condition,'mist')=>'fog',
+            str_contains($condition,'cloud'),str_contains($condition,'nubl')=>'cloud',
+            str_contains($condition,'clear'),str_contains($condition,'fair'),str_contains($condition,'despej')=>'sun',
+            default=>'none',
+        };
+    }
+
+    public static function windSpeed(mixed $value): ?float
+    {
+        return (is_int($value)||is_float($value))&&is_finite((float)$value)&&$value>=0&&$value<=150?round((float)$value,1):null;
+    }
 
     public static function providerKey(): string
     {
@@ -30,6 +70,7 @@ final class WeatherTime
     {
         if (!FrontendEngine::isModuleActive(self::ID)) return '';
         $provider = self::provider();
+        $appearance = self::appearance();
         ob_start();
         require dirname(__DIR__, 2).'/views/partials/weather_time.php';
         return ob_get_clean();
@@ -54,7 +95,7 @@ final class WeatherTime
             header('Permissions-Policy: camera=(), microphone=(), geolocation=(self)');
             header('Cache-Control: no-store, private');
         }
-        $assets = '<link rel="stylesheet" href="/assets/weather-time.css"><script src="/assets/weather-time.js" defer></script>';
+        $assets = '<link rel="stylesheet" href="/assets/weather-time.css?v=2"><script src="/assets/weather-time.js?v=2" defer></script>';
         $head = stripos($html, '</head>');
         return $head === false ? $html : substr_replace($html, $assets, $head, 0);
     }
@@ -88,6 +129,7 @@ final class WeatherTime
         $condition = $json['weather'][0]['description'] ?? null;
         if ((!is_float($temperature) && !is_int($temperature)) || !is_finite((float)$temperature) || abs($temperature)>100
             || !is_string($condition) || $condition === '' || mb_strlen($condition)>80) throw new \RuntimeException('Respuesta meteorológica inválida.');
-        return ['temperature'=>round($temperature,1),'condition'=>$condition];
+        $wind=self::windSpeed($json['wind']['speed']??null);
+        return ['temperature'=>round($temperature,1),'condition'=>$condition,'wind_speed'=>$wind,'effect'=>self::effect($condition,$wind)];
     }
 }

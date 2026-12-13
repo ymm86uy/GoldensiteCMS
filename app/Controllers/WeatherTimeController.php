@@ -25,7 +25,10 @@ final class WeatherTimeController
                 http_response_code(422);
                 $notice = 'Introduce una URL HTTPS pública de contacto, sin parámetros ni credenciales.';
             } else {
+                try{$appearance=isset($_POST['appearance_settings'])?WeatherTime::validateAppearance($_POST):null;}
+                catch(\InvalidArgumentException $error){http_response_code(422);$notice=$error->getMessage();$this->render($active,$notice,$contact);return;}
                 $settings = ['weather_time_position'=>$position,'weather_time_unit'=>$unit];
+                if($appearance!==null)foreach($appearance as $key=>$value)$settings['weather_time_'.$key]=$value;
                 if (isset($_POST['provider_settings'])) {
                     $settings['weather_met_enabled'] = $met?'1':'0';
                     if ($met) $settings['weather_met_contact'] = $contact = trim($submittedContact);
@@ -36,9 +39,15 @@ final class WeatherTimeController
                 $notice = 'Configuración guardada.';
             }
         }
+        $this->render($active,$notice,$contact);
+    }
+
+    private function render(bool $active,string $notice,string $contact): void
+    {
         ConsoleView::render('weather_time', [
             'active'=>$active, 'notice'=>$notice, 'provider'=>WeatherTime::provider(), 'contact'=>$contact,
             'position'=>Settings::get('weather_time_position','shortcode'), 'unit'=>Settings::get('weather_time_unit','c'),
+            'appearance'=>WeatherTime::appearance(),
         ], 'Goldensite Weather & Time');
     }
 

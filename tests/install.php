@@ -170,6 +170,11 @@ try {
         else $db->prepare("UPDATE goldensite_module_offers SET tier=? WHERE module_id='release-backup'")->execute([$previousTier]);
         installRequest('/logout',['csrf_token'=>$token]);
     }
+    if (getenv('GOLDENSITE_TEST_WEATHER_APPEARANCE')==='1') {
+        require __DIR__.'/weather-appearance.php';
+        echo "OK: $checks comprobaciones de Weather & Time e instalación aislada.\n";
+        return;
+    }
     if (getenv('GOLDENSITE_TEST_COMMERCE')==='1') {
         require __DIR__.'/commerce.php';
         echo "OK: $checks comprobaciones de Commerce & Sales e instalación aislada.\n";
